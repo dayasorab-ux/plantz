@@ -1,0 +1,9 @@
+{
+  "name": "SylvaGuard Forest & Nursery OS",
+  "short_name": "SylvaGuard",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#059669",
+  "description": "Tree Plantation, Farm Nursery Moisture Matrix, IoT Automation IDE & Plant Vision Platform"
+}
