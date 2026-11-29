@@ -411,6 +411,28 @@ test('plantz API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV
     const idData = await identifyRes.json();
     assert.equal(idData.identified, true);
     assert.ok(idData.matched_profile && idData.matched_profile.name.includes('Monstera'));
+
+    // 15. Simulator ON/OFF toggle persistence
+    const simOff = await (
+      await fetch(`${ctx.baseUrl}/api/iot/simulator`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false })
+      })
+    ).json();
+    assert.equal(simOff.running, false);
+
+    const simState = await (await fetch(`${ctx.baseUrl}/api/iot/simulator`)).json();
+    assert.equal(simState.running, false);
+
+    const simOn = await (
+      await fetch(`${ctx.baseUrl}/api/iot/simulator`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: true })
+      })
+    ).json();
+    assert.equal(simOn.running, true);
   } finally {
     ctx.close();
   }

@@ -325,6 +325,11 @@ function initSchema(db) {
       plant_id_api_key TEXT DEFAULT '',
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
 }
 
@@ -856,6 +861,10 @@ function seedExtendedModulesIfEmpty(db) {
 
   db.prepare(
     `INSERT OR IGNORE INTO botanical_config (id, provider) VALUES (1, 'gbif_keyless')`
+  ).run();
+
+  db.prepare(
+    `INSERT OR IGNORE INTO app_settings (key, value) VALUES ('simulator_enabled', '1')`
   ).run();
 
   const subCount = db.prepare('SELECT COUNT(*) AS cnt FROM phone_subscribers').get().cnt;

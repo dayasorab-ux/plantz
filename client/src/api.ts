@@ -77,8 +77,8 @@ export const api = {
     if (params?.limit) q.set('limit', String(params.limit));
     return request<import('./types').SensorReading[]>(`/iot/readings?${q.toString()}`);
   },
-  controlSimulator: (action: 'start' | 'stop' | 'tick', intervalMs?: number) =>
-    request<{ running: boolean; intervalMs: number }>('/iot/simulator', {
+  controlSimulator: (action: 'start' | 'stop' | 'toggle' | 'tick', intervalMs?: number) =>
+    request<{ running: boolean; intervalMs?: number }>('/iot/simulator', {
       method: 'POST',
       body: JSON.stringify({ action, intervalMs })
     }),

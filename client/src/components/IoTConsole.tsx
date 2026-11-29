@@ -178,18 +178,46 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            onClick={handleToggleSimulator}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              simulatorRunning
-                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25'
-                : 'bg-emerald-600 text-white hover:bg-emerald-500'
-            }`}
-          >
-            {simulatorRunning ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-            {simulatorRunning ? 'Pause Live Stream' : 'Start Live Stream'}
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="inline-flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5">
+            <span className="text-xs font-medium text-slate-300">Simulation</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={simulatorRunning}
+              onClick={handleToggleSimulator}
+              className={`relative inline-flex h-5 w-10 cursor-pointer items-center rounded-full transition ${
+                simulatorRunning ? 'bg-emerald-600' : 'bg-slate-700'
+              }`}
+              title={simulatorRunning ? 'Turn simulation OFF' : 'Turn simulation ON'}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
+                  simulatorRunning ? 'translate-x-5.5' : 'translate-x-1'
+                }`}
+              />
+            </button>
+            <span
+              className={`text-[11px] font-bold uppercase ${
+                simulatorRunning ? 'text-emerald-400' : 'text-slate-400'
+              }`}
+            >
+              {simulatorRunning ? 'ON' : 'OFF'}
+            </span>
+          </div>
+
+          {!simulatorRunning && (
+            <button
+              onClick={async () => {
+                await api.controlSimulator('tick');
+                onRefresh();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 transition"
+            >
+              <Play className="w-3.5 h-3.5 text-emerald-400" />
+              Emit 1 Reading
+            </button>
+          )}
 
           <button
             onClick={() => setShowRegister(true)}

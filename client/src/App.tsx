@@ -95,6 +95,7 @@ export default function App() {
   const [selectedSiteId, setSelectedSiteId] = useState<number | 'all'>(1);
   const [selectedTreeId, setSelectedTreeId] = useState<number | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [simulatorRunning, setSimulatorRunning] = useState(true);
   const [toastAlert, setToastAlert] = useState<AlertItem | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -117,6 +118,7 @@ export default function App() {
       api.getFarmPlants()
     ]);
     setSummary(sum);
+    setSimulatorRunning(Boolean(sum?.simulator?.running));
     setSites(st);
     setTrees(tr);
     setDevices(dv);
@@ -184,6 +186,8 @@ export default function App() {
             api.getSummary().then(setSummary);
           } else if (msg.type === 'task:new') {
             api.getTasks().then(setTasks);
+          } else if (msg.type === 'simulator:status' && msg.data) {
+            setSimulatorRunning(Boolean(msg.data.running));
           }
         } catch {
           // ignore malformed frames
@@ -201,6 +205,12 @@ export default function App() {
   const activeAlertsCount = summary?.alerts.active_alerts || 0;
   const activeProfile =
     userProfiles.find((p) => p.is_active) || userProfiles[0] || null;
+
+  const handleToggleSimulator = async () => {
+    const next = await api.controlSimulator('toggle');
+    setSimulatorRunning(Boolean(next.running));
+    api.getSummary().then(setSummary).catch(() => {});
+  };
 
   const navItems: Array<{
     key: TabKey;
@@ -392,8 +402,35 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Live Stream Footer */}
-      <div className="p-3 border-t border-slate-800/80">
+      {/* Live Simulation Toggle + Stream Footer */}
+      <div className="p-3 border-t border-slate-800/80 space-y-2">
+        <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
+          <div>
+            <div className="text-[11px] font-semibold text-white">IoT Simulation</div>
+            <div className="text-[10px] text-slate-400">
+              {simulatorRunning ? 'Auto-streaming ON' : 'Paused (OFF)'}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={simulatorRunning}
+            onClick={handleToggleSimulator}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition ${
+              simulatorRunning
+                ? 'bg-emerald-600 border-emerald-400/50'
+                : 'bg-slate-800 border-slate-700'
+            }`}
+            title={simulatorRunning ? 'Turn simulation OFF' : 'Turn simulation ON'}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                simulatorRunning ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
         <div
           className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-medium ${
             wsConnected
@@ -452,6 +489,35 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={simulatorRunning}
+              onClick={handleToggleSimulator}
+              className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
+                simulatorRunning
+                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
+                  : 'border-slate-700 bg-slate-900 text-slate-400'
+              }`}
+              title="Toggle IoT Simulation ON/OFF"
+            >
+              <span className="hidden xs:inline">Sim</span>
+              <span
+                className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
+                  simulatorRunning ? 'bg-emerald-500' : 'bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3 w-3 transform rounded-full bg-white transition ${
+                    simulatorRunning ? 'translate-x-3.5' : 'translate-x-0.5'
+                  }`}
+                />
+              </span>
+              <span className="text-[10px] font-bold uppercase">
+                {simulatorRunning ? 'ON' : 'OFF'}
+              </span>
+            </button>
+
             <button
               onClick={() => setActiveTab('profiles')}
               className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs text-slate-200"
@@ -786,7 +852,7 @@ export default function App() {
               devices={devices}
               sites={sites}
               liveReadings={liveReadings}
-              simulatorRunning={summary?.simulator.running ?? true}
+              simulatorRunning={simulatorRunning}
               onRefresh={loadAll}
             />
           )}

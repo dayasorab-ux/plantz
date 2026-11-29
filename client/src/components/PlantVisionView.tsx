@@ -64,14 +64,14 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    api.getVisionScans().then(setHistory).catch(() => {});
+    api.getVisionScans().then(setHistory).catch(() => { });
     api
       .getBotanicalConfig()
       .then((cfg) => {
         setBotanicalConfig(cfg);
         setApiProvider(cfg.provider);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const housePlants = useMemo(
@@ -256,8 +256,8 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
       const effectiveProfileId = idRes?.matched_profile
         ? idRes.matched_profile.id
         : cropProfileId
-        ? Number(cropProfileId)
-        : null;
+          ? Number(cropProfileId)
+          : null;
       const effectiveName =
         idRes?.top_match && !idRes.requires_vision_key
           ? `${idRes.top_match.common_names[0] || idRes.top_match.scientific_name} (${idRes.top_match.scientific_name})`
@@ -327,8 +327,8 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
       preset === 'healthy'
         ? { green_ratio: 0.62, yellow_ratio: 0.04, brown_ratio: 0.03 }
         : preset === 'chlorosis'
-        ? { green_ratio: 0.24, yellow_ratio: 0.31, brown_ratio: 0.06 }
-        : { green_ratio: 0.19, yellow_ratio: 0.15, brown_ratio: 0.26 };
+          ? { green_ratio: 0.24, yellow_ratio: 0.31, brown_ratio: 0.06 }
+          : { green_ratio: 0.19, yellow_ratio: 0.15, brown_ratio: 0.26 };
 
     setAnalyzing(true);
     setErrorMsg('');
@@ -382,8 +382,8 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
             {botanicalConfig?.provider === 'plantnet'
               ? 'PlantNet'
               : botanicalConfig?.provider === 'plant_id'
-              ? 'Plant.id'
-              : 'GBIF Live'}
+                ? 'Plant.id'
+                : 'GBIF Live'}
           </span>
         </button>
       </div>
@@ -552,11 +552,10 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
                 key={c.key}
                 type="button"
                 onClick={() => setCategoryFilter(c.key)}
-                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                  categoryFilter === c.key
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
-                }`}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${categoryFilter === c.key
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-950 text-slate-400 hover:text-white border border-slate-800'
+                  }`}
               >
                 {c.label}
               </button>
@@ -681,13 +680,12 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
             </h3>
             {result && (
               <span
-                className={`rounded-full px-3 py-1 text-xs font-bold ${
-                  result.health_score >= 80
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : result.health_score >= 60
+                className={`rounded-full px-3 py-1 text-xs font-bold ${result.health_score >= 80
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : result.health_score >= 60
                     ? 'bg-amber-500/20 text-amber-300'
                     : 'bg-rose-500/20 text-rose-300'
-                }`}
+                  }`}
               >
                 Health: {result.health_score}/100
               </span>

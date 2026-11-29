@@ -107,23 +107,44 @@ export function createSimulator(db, broadcast) {
     }
   }
 
+  function persistSetting(enabled) {
+    try {
+      db.prepare(
+        `INSERT INTO app_settings (key, value) VALUES ('simulator_enabled', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(enabled ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }
+
   function start(customIntervalMs) {
     if (customIntervalMs && customIntervalMs >= 2000) {
       intervalMs = customIntervalMs;
     }
     running = true;
+    persistSetting(true);
     if (timer) clearInterval(timer);
     timer = setInterval(tick, intervalMs);
-    return status();
+    const st = status();
+    if (broadcast) broadcast({ type: 'simulator:status', data: st });
+    return st;
   }
 
   function stop() {
     running = false;
+    persistSetting(false);
     if (timer) {
       clearInterval(timer);
       timer = null;
     }
-    return status();
+    const st = status();
+    if (broadcast) broadcast({ type: 'simulator:status', data: st });
+    return st;
+  }
+
+  function toggle() {
+    return running ? stop() : start();
   }
 
   function triggerAnomaly(deviceId, anomalyType) {
@@ -148,12 +169,20 @@ export function createSimulator(db, broadcast) {
     };
   }
 
-  // Auto-start gently
-  start(intervalMs);
+  // Respect saved simulation preference across server restarts
+  const savedPref = db
+    .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
+    .get();
+  if (!savedPref || savedPref.value !== '0') {
+    start(intervalMs);
+  } else {
+    running = false;
+  }
 
   return {
     start,
     stop,
+    toggle,
     tick,
     triggerAnomaly,
     status

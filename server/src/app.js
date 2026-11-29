@@ -728,12 +728,36 @@ void sendTelemetry(float soilMoisture, float airTemp, float humidity, float soil
 
   // Simulator controls
   app.get('/api/iot/simulator', (_req, res) => {
-    res.json(simulator ? simulator.status() : { running: false });
+    if (simulator) return res.json(simulator.status());
+    const row = db
+      .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
+      .get();
+    res.json({ running: row ? row.value === '1' : false });
   });
 
   app.post('/api/iot/simulator', (req, res) => {
-    if (!simulator) return res.status(503).json({ error: 'Simulator unavailable' });
-    const { action, intervalMs } = req.body;
+    const { action, enabled, intervalMs } = req.body || {};
+    if (!simulator) {
+      const next =
+        typeof enabled === 'boolean'
+          ? enabled
+          : action === 'start'
+          ? true
+          : action === 'stop'
+          ? false
+          : false;
+      db.prepare(
+        `INSERT INTO app_settings (key, value) VALUES ('simulator_enabled', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(next ? '1' : '0');
+      return res.json({ running: next, persisted: true });
+    }
+    if (typeof enabled === 'boolean') {
+      return res.json(enabled ? simulator.start(intervalMs) : simulator.stop());
+    }
+    if (action === 'toggle') {
+      return res.json(simulator.toggle());
+    }
     if (action === 'start') {
       return res.json(simulator.start(intervalMs));
     }
