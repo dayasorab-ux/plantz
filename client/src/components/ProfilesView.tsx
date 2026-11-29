@@ -187,9 +187,8 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
                   type="button"
                   key={c}
                   onClick={() => setAvatarColor(c)}
-                  className={`h-6 w-6 rounded-full border-2 transition ${
-                    avatarColor === c ? 'border-white scale-110' : 'border-transparent'
-                  }`}
+                  className={`h-6 w-6 rounded-full border-2 transition ${avatarColor === c ? 'border-white scale-110' : 'border-transparent'
+                    }`}
                   style={{ backgroundColor: c }}
                 />
               ))}
@@ -216,11 +215,10 @@ export const ProfilesView: React.FC<ProfilesViewProps> = ({
           {profiles.map((p) => (
             <div
               key={p.id}
-              className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${
-                p.is_active
-                  ? 'border-emerald-500/60 bg-emerald-950/20'
-                  : 'border-slate-800 bg-slate-900/70'
-              }`}
+              className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 transition ${p.is_active
+                ? 'border-emerald-500/60 bg-emerald-950/20'
+                : 'border-slate-800 bg-slate-900/70'
+                }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">

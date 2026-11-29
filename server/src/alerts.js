@@ -121,7 +121,7 @@ export function evaluateAlertsForReading(db, device, reading, broadcast) {
         messagePacket,
         payload,
         broadcast
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     // Auto-email active user profiles if SMTP/Resend gateway is configured
@@ -145,7 +145,7 @@ export function evaluateAlertsForReading(db, device, reading, broadcast) {
           bodyText: `${messagePacket}\n\nDetails:\n${JSON.stringify(payload, null, 2)}`,
           payload,
           broadcast
-        }).catch(() => {});
+        }).catch(() => { });
       }
     }
 
