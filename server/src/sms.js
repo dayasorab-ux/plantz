@@ -130,13 +130,13 @@ export function buildDataPacket({
     messagePacket = JSON.stringify(payload);
   } else {
     if (payload.source === 'alert') {
-      messagePacket = `[SYLVAGUARD ${payload.packet_id}] ${payload.severity} ALERT | ${payload.site} | ${payload.device_id} | ${payload.metric}=${payload.observed} (limit ${payload.threshold})${payload.note ? ` | ${payload.note}` : ''}`;
+      messagePacket = `[PLANTZ ${payload.packet_id}] ${payload.severity} ALERT | ${payload.site} | ${payload.device_id} | ${payload.metric}=${payload.observed} (limit ${payload.threshold})${payload.note ? ` | ${payload.note}` : ''}`;
     } else if (payload.source === 'farm_summary') {
-      messagePacket = `[SYLVAGUARD ${payload.packet_id}] FARM PKT | Plants:${payload.total_plants} | AvgMoist:${payload.avg_moisture_pct}% | Dry:${payload.dry_plants_needing_water} | Temp:${payload.avg_temp_c}C${payload.note ? ` | ${payload.note}` : ''}`;
+      messagePacket = `[PLANTZ ${payload.packet_id}] FARM PKT | Plants:${payload.total_plants} | AvgMoist:${payload.avg_moisture_pct}% | Dry:${payload.dry_plants_needing_water} | Temp:${payload.avg_temp_c}C${payload.note ? ` | ${payload.note}` : ''}`;
     } else if (payload.source === 'site_summary') {
-      messagePacket = `[SYLVAGUARD ${payload.packet_id}] SITE PKT | ${payload.site} | Trees:${payload.trees} | Moist:${payload.avg_moisture_pct ?? '-'}% | Temp:${payload.avg_temp_c ?? '-'}C${payload.note ? ` | ${payload.note}` : ''}`;
+      messagePacket = `[PLANTZ ${payload.packet_id}] SITE PKT | ${payload.site} | Trees:${payload.trees} | Moist:${payload.avg_moisture_pct ?? '-'}% | Temp:${payload.avg_temp_c ?? '-'}C${payload.note ? ` | ${payload.note}` : ''}`;
     } else {
-      messagePacket = `[SYLVAGUARD ${payload.packet_id}] IOT PKT | ${payload.device_id} (${payload.site}) | Moist:${payload.soil_moisture_pct ?? '-'}% | Temp:${payload.air_temp_c ?? '-'}C | Hum:${payload.humidity_pct ?? '-'}% | pH:${payload.soil_ph ?? '-'} | Batt:${payload.battery_pct ?? '-'}%${payload.note ? ` | ${payload.note}` : ''}`;
+      messagePacket = `[PLANTZ ${payload.packet_id}] IOT PKT | ${payload.device_id} (${payload.site}) | Moist:${payload.soil_moisture_pct ?? '-'}% | Temp:${payload.air_temp_c ?? '-'}C | Hum:${payload.humidity_pct ?? '-'}% | pH:${payload.soil_ph ?? '-'} | Batt:${payload.battery_pct ?? '-'}%${payload.note ? ` | ${payload.note}` : ''}`;
     }
   }
 
@@ -168,11 +168,11 @@ export async function dispatchToPhone({
   const webhookUrl = cfg.webhook_url || process.env.SMS_WEBHOOK_URL || '';
 
   const digitsOnly = formatWhatsAppDigits(cleanPhone);
-  const ntfyTopic = `sylvaguard-${cleanPhone.replace(/\D/g, '').slice(-10)}`;
+  const ntfyTopic = `plantz-${cleanPhone.replace(/\D/g, '').slice(-10)}`;
 
   let deliveryStatus = 'queued_native_app';
   let providerResponse =
-    'Stored in SylvaGuard log only (no cellular SMS gateway configured). Use WhatsApp / Phone SMS app or configure ntfy / Fast2SMS / Twilio / Webhook.';
+    'Stored in plantz log only (no cellular SMS gateway configured). Use WhatsApp / Phone SMS app or configure ntfy / Fast2SMS / Twilio / Webhook.';
 
   try {
     if (cfg.provider === 'ntfy' || channel === 'ntfy') {
@@ -183,7 +183,7 @@ export async function dispatchToPhone({
       const resp = await fetch(url, {
         method: 'POST',
         headers: {
-          Title: `SylvaGuard Data Packet (${cleanPhone})`,
+          Title: `plantz Data Packet (${cleanPhone})`,
           Priority: 'high',
           Tags: 'seedling,satellite'
         },

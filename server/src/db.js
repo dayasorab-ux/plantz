@@ -9,7 +9,7 @@ const __dirname = path.dirname(__filename);
 
 export function createDatabase(dbPath) {
   const defaultPath = process.env.VERCEL
-    ? '/tmp/sylvaguard.db'
+    ? '/tmp/plantz.db'
     : path.resolve(__dirname, '..', 'data', 'sylvaguard.db');
   const resolvedPath = dbPath || defaultPath;
   const dir = path.dirname(resolvedPath);
@@ -235,7 +235,7 @@ function initSchema(db) {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       role TEXT NOT NULL DEFAULT 'Farm & Plantation Manager',
-      organization TEXT NOT NULL DEFAULT 'SylvaGuard Estate',
+      organization TEXT NOT NULL DEFAULT 'plantz Estate',
       email TEXT DEFAULT '',
       phone TEXT DEFAULT '',
       preferred_site_id INTEGER REFERENCES sites(id) ON DELETE SET NULL,
@@ -629,7 +629,7 @@ function seedIfEmpty(db) {
   insertNotif.run(
     a2,
     'Email Digest',
-    'rangers@sylvaguard.org',
+    'rangers@plantz.org',
     'dispatched',
     'WARNING: SG-NODE-02 soil moisture 26.8% on Western Ghats Ridge.',
     new Date(nowMs - 109 * 60000).toISOString()
@@ -777,8 +777,8 @@ function seedExtendedModulesIfEmpty(db) {
     insertUser.run(
       'Dayashankar',
       'Lead Plantation Architect',
-      'SylvaGuard Farms & Forestry',
-      'dayashankar@sylvaguard.org',
+      'plantz Farms & Forestry',
+      'dayashankar@plantz.org',
       '+91-98450-11220',
       firstSite ? firstSite.id : null,
       '#10b981',
@@ -789,7 +789,7 @@ function seedExtendedModulesIfEmpty(db) {
       'Meera Nair',
       'Nursery Agronomist',
       'Cauvery Agro Nursery',
-      'meera@sylvaguard.org',
+      'meera@plantz.org',
       '+91-98450-22331',
       firstSite ? firstSite.id : null,
       '#0ea5e9',

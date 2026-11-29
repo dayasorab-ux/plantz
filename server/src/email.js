@@ -22,7 +22,7 @@ export async function dispatchEmail({
   const smtpPort = Number(cfg.smtp_port || process.env.SMTP_PORT || 587);
   const smtpUser = cfg.smtp_user || process.env.SMTP_USER || '';
   const smtpPass = cfg.smtp_pass || process.env.SMTP_PASS || '';
-  const fromEmail = cfg.from_email || process.env.FROM_EMAIL || smtpUser || 'alerts@sylvaguard.org';
+  const fromEmail = cfg.from_email || process.env.FROM_EMAIL || smtpUser || 'alerts@plantz.org';
   const resendKey = cfg.resend_api_key || process.env.RESEND_API_KEY || '';
 
   let deliveryStatus = 'queued_mailto';
@@ -42,12 +42,12 @@ export async function dispatchEmail({
       });
 
       const info = await transporter.sendMail({
-        from: `"SylvaGuard Forest OS" <${fromEmail}>`,
+        from: `"plantz Forest OS" <${fromEmail}>`,
         to: cleanEmail,
         subject,
         text: bodyText,
         html: `<div style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;padding:20px;border-radius:12px;">
-          <h2 style="color:#34d399;margin-top:0;">SylvaGuard Telemetry & Alert Report</h2>
+          <h2 style="color:#34d399;margin-top:0;">plantz Telemetry & Alert Report</h2>
           <p style="color:#94a3b8;font-size:13px;">Recipient: ${recipientName || cleanEmail}</p>
           <pre style="background:#020617;color:#6ee7b7;padding:14px;border-radius:8px;white-space:pre-wrap;font-size:12px;">${bodyText.replace(/</g, '&lt;')}</pre>
         </div>`

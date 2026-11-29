@@ -1,7 +1,8 @@
 {
-  "name": "sylvaguard-tree-platform",
+  "name": "plantz-tree-platform",
   "version": "1.0.0",
-  "description": "SylvaGuard - Tree Plantation, IoT Monitoring, Alerting & Data Visualization Platform",
+  "type": "module",
+  "description": "plantz - Tree Plantation, IoT Monitoring, Alerting & Data Visualization Platform",
   "private": true,
   "engines": {
     "node": "24.x"

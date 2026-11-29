@@ -31,7 +31,7 @@ export function createApp({ db, simulator, broadcast }) {
   app.get('/api/health', (_req, res) => {
     res.json({
       status: 'ok',
-      service: 'SylvaGuard Tree Plantation & IoT Platform',
+      service: 'plantz Tree Plantation & IoT Platform',
       timestamp: new Date().toISOString()
     });
   });
@@ -645,7 +645,7 @@ void sendTelemetry(float soilMoisture, float airTemp, float humidity, float soil
     res.json({
       device_id: dev.device_id,
       endpoint,
-      mqtt_topic: `sylvaguard/telemetry/${dev.device_id}`,
+      mqtt_topic: `plantz/telemetry/${dev.device_id}`,
       api_key: dev.api_key,
       snippets: { curl, python, esp32 }
     });
@@ -1499,7 +1499,7 @@ def post_json(path, body):
         return json.loads(resp.read().decode())
 
 devices = get_json("/api/iot/devices")
-print(f"Connected to {len(devices)} SylvaGuard IoT devices\\n")
+print(f"Connected to {len(devices)} plantz IoT devices\\n")
 
 MOISTURE_THRESHOLD = 35.0
 for dev in devices:
@@ -1535,7 +1535,7 @@ public class IoTController {
             .build();
 
         String json = client.send(req, HttpResponse.BodyHandlers.ofString()).body();
-        System.out.println("Connected to SylvaGuard IoT Fleet!");
+        System.out.println("Connected to plantz IoT Fleet!");
 
         Pattern p = Pattern.compile("\\"device_id\\":\\"([^\\"]+)\\".*?\\"latest_soil_moisture\\":([0-9.]+)");
         Matcher m = p.matcher(json);
@@ -1680,7 +1680,7 @@ public class IoTController {
     const {
       name,
       role = 'Farm Operator',
-      organization = 'SylvaGuard Estate',
+      organization = 'plantz Estate',
       email = '',
       phone = '',
       preferred_site_id = null,
@@ -2173,7 +2173,7 @@ public class IoTController {
     const {
       to_email,
       recipient_name = '',
-      subject = 'SylvaGuard Plantation & IoT Data Packet',
+      subject = 'plantz Plantation & IoT Data Packet',
       source_type = 'iot_device',
       device_id = null,
       site_id = null,

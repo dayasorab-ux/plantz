@@ -312,7 +312,7 @@ export default function App() {
             <Leaf className="w-5 h-5 text-white" />
           </div>
           <div>
-            <div className="text-sm font-bold tracking-tight text-white">SylvaGuard</div>
+            <div className="text-sm font-bold tracking-tight text-white">plantz</div>
             <div className="text-[10px] font-medium text-emerald-400">
               IoT & Nursery OS
             </div>
@@ -446,7 +446,7 @@ export default function App() {
             <div className="flex items-center gap-2">
               <span className="text-emerald-400">{currentNav?.icon}</span>
               <h1 className="text-sm sm:text-base font-bold text-white">
-                {currentNav?.label || 'SylvaGuard'}
+                {currentNav?.label || 'plantz'}
               </h1>
             </div>
           </div>

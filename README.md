@@ -1,4 +1,4 @@
-# SylvaGuard — Tree Plantation, Farm Nursery, IoT IDE, Phone Packets & Plant Vision
+# plantz — Tree Plantation, Farm Nursery, IoT IDE, Phone/Email Packets & Plant Vision
 
 Full-stack tree plantation & farm nursery management, real-time IoT environmental telemetry, in-app Python/Java automation IDE, picture-based plant health analyzer, phone number SMS/data packet alerts, and data visualization software.
 

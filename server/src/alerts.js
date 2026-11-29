@@ -94,7 +94,7 @@ export function evaluateAlertsForReading(db, device, reading, broadcast) {
     const recipient =
       rule.severity === 'critical'
         ? '+91-98450-11220 (On-Call Field Lead)'
-        : 'rangers@sylvaguard.org';
+        : 'rangers@plantz.org';
 
     db.prepare(
       `INSERT INTO alert_notifications (alert_id, channel, recipient, status, payload_summary, sent_at)
@@ -141,7 +141,7 @@ export function evaluateAlertsForReading(db, device, reading, broadcast) {
           db,
           toEmail: eu.email,
           recipientName: eu.name,
-          subject: `[SylvaGuard ${String(alertRow.severity).toUpperCase()}] ${alertRow.device_id} Alert`,
+          subject: `[plantz ${String(alertRow.severity).toUpperCase()}] ${alertRow.device_id} Alert`,
           bodyText: `${messagePacket}\n\nDetails:\n${JSON.stringify(payload, null, 2)}`,
           payload,
           broadcast

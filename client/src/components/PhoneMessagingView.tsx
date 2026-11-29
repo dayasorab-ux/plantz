@@ -55,7 +55,7 @@ export const PhoneMessagingView: React.FC<PhoneMessagingViewProps> = ({
   const [emailLogs, setEmailLogs] = useState<EmailMessageLog[]>([]);
   const [toEmail, setToEmail] = useState('dayashankar@gmail.com');
   const [emailRecipientName, setEmailRecipientName] = useState('Dayashankar');
-  const [emailSubject, setEmailSubject] = useState('SylvaGuard Plantation & IoT Report');
+  const [emailSubject, setEmailSubject] = useState('plantz Plantation & IoT Report');
   const [showEmailSettings, setShowEmailSettings] = useState(false);
   const [emailProvider, setEmailProvider] = useState<'mailto' | 'smtp' | 'resend'>('mailto');
   const [smtpHost, setSmtpHost] = useState('smtp.gmail.com');
@@ -314,8 +314,8 @@ export const PhoneMessagingView: React.FC<PhoneMessagingViewProps> = ({
 
   const cleanDigits = phoneNumber.replace(/[^\d+]/g, '');
   const waDigits = toWhatsAppDigits(phoneNumber);
-  const last10 = cleanDigits.replace(/\D/g, '').slice(-10) || 'sylvaguard';
-  const ntfyTopicUrl = `https://ntfy.sh/sylvaguard-${last10}`;
+  const last10 = cleanDigits.replace(/\D/g, '').slice(-10) || 'plantz';
+  const ntfyTopicUrl = `https://ntfy.sh/plantz-${last10}`;
   const smsHref = `sms:${cleanDigits}?body=${encodeURIComponent(previewPacket)}`;
   const waHref = `https://wa.me/${waDigits}?text=${encodeURIComponent(previewPacket)}`;
   const mailtoHref = `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent(
@@ -477,7 +477,7 @@ export const PhoneMessagingView: React.FC<PhoneMessagingViewProps> = ({
                       <input
                         value={fromEmail}
                         onChange={(e) => setFromEmail(e.target.value)}
-                        placeholder="alerts@sylvaguard.org"
+                        placeholder="alerts@plantz.org"
                         className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                       />
                     </div>
@@ -491,7 +491,7 @@ export const PhoneMessagingView: React.FC<PhoneMessagingViewProps> = ({
                       <input
                         value={fromEmail}
                         onChange={(e) => setFromEmail(e.target.value)}
-                        placeholder="SylvaGuard <onboarding@resend.dev>"
+                        placeholder="plantz <onboarding@resend.dev>"
                         className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                       />
                     </div>
@@ -754,12 +754,12 @@ export const PhoneMessagingView: React.FC<PhoneMessagingViewProps> = ({
                 {gwProvider === 'ntfy' && (
                   <div className="md:col-span-2">
                     <label className="text-xs text-slate-400">
-                      ntfy Topic Name (default: sylvaguard-{last10})
+                      ntfy Topic Name (default: plantz-{last10})
                     </label>
                     <input
                       value={gwWebhook}
                       onChange={(e) => setGwWebhook(e.target.value)}
-                      placeholder={`sylvaguard-${last10}`}
+                      placeholder={`plantz-${last10}`}
                       className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
                     />
                   </div>

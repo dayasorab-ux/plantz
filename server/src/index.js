@@ -30,7 +30,7 @@ wss.on('connection', (ws) => {
     JSON.stringify({
       type: 'connection:ready',
       data: {
-        message: 'Connected to SylvaGuard Live IoT Telemetry Stream',
+        message: 'Connected to plantz Live IoT Telemetry Stream',
         simulator: simulator.status()
       }
     })
@@ -42,5 +42,5 @@ wss.on('connection', (ws) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`SylvaGuard API & WebSocket server running at http://localhost:${PORT}`);
+  console.log(`plantz API & WebSocket server running at http://localhost:${PORT}`);
 });

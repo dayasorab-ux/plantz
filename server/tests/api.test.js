@@ -35,7 +35,7 @@ function startTestServer() {
   });
 }
 
-test('SylvaGuard API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV', async () => {
+test('plantz API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV', async () => {
   const ctx = await startTestServer();
   try {
     // 1. Dashboard summary
@@ -209,7 +209,7 @@ test('SylvaGuard API: seeding, tree CRUD, IoT ingest, alert trigger, analytics &
     assert.equal(pyRun.status, 200);
     const pyOut = await pyRun.json();
     assert.equal(pyOut.exitCode, 0, pyOut.stderr);
-    assert.ok(pyOut.stdout.includes('SylvaGuard IoT devices'));
+    assert.ok(pyOut.stdout.includes('plantz IoT devices'));
 
     const javaRun = await fetch(`${ctx.baseUrl}/api/ide/run`, {
       method: 'POST',
@@ -219,7 +219,7 @@ test('SylvaGuard API: seeding, tree CRUD, IoT ingest, alert trigger, analytics &
     assert.equal(javaRun.status, 200);
     const javaOut = await javaRun.json();
     assert.equal(javaOut.exitCode, 0, javaOut.stderr);
-    assert.ok(javaOut.stdout.includes('Connected to SylvaGuard IoT Fleet!'));
+    assert.ok(javaOut.stdout.includes('Connected to plantz IoT Fleet!'));
 
     // 8. No-IoT Plant Picture Health Analyzer
     const visionRes = await fetch(`${ctx.baseUrl}/api/vision/analyze`, {
@@ -363,7 +363,7 @@ test('SylvaGuard API: seeding, tree CRUD, IoT ingest, alert trigger, analytics &
     });
     assert.equal(sendSmsRes.status, 201);
     const sentSms = await sendSmsRes.json();
-    assert.ok(sentSms.message_packet.includes('SYLVAGUARD'));
+    assert.ok(sentSms.message_packet.includes('PLANTZ'));
     assert.ok(sentSms.sms_uri.startsWith('sms:+919900112233'));
 
     const smsLogs = await (await fetch(`${ctx.baseUrl}/api/sms/logs`)).json();
