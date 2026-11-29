@@ -421,3 +421,46 @@ export interface EmailMessageLog {
   sent_at: string;
   mailto_uri?: string;
 }
+
+export interface BotanicalLookupResult {
+  query: string;
+  matched: boolean;
+  scientific_name: string;
+  canonical_name: string;
+  family: string;
+  genus: string;
+  order: string;
+  kingdom: string;
+  match_type: string;
+  confidence_pct: number;
+  gbif_key: number | null;
+  wikipedia_title: string;
+  wikipedia_summary: string;
+  wikipedia_url: string;
+  thumbnail_url: string;
+  source: string;
+}
+
+export interface BotanicalIdentifyResult {
+  identified: boolean;
+  identification_mode: string;
+  provider_used: string;
+  requires_vision_key: boolean;
+  top_match: {
+    scientific_name: string;
+    common_names: string[];
+    family: string;
+    genus: string;
+    score_pct: number;
+  } | null;
+  candidates: Array<{
+    scientific_name: string;
+    common_names: string[];
+    family: string;
+    genus: string;
+    score_pct: number;
+  }>;
+  botanical: BotanicalLookupResult | null;
+  matched_profile: CropProfile | null;
+  notice?: string;
+}

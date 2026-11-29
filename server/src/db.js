@@ -317,6 +317,14 @@ function initSchema(db) {
       provider_response TEXT DEFAULT '',
       sent_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
+
+    CREATE TABLE IF NOT EXISTS botanical_config (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      provider TEXT NOT NULL DEFAULT 'gbif_keyless',
+      plantnet_api_key TEXT DEFAULT '',
+      plant_id_api_key TEXT DEFAULT '',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
 }
 
@@ -844,6 +852,10 @@ function seedExtendedModulesIfEmpty(db) {
 
   db.prepare(
     `INSERT OR IGNORE INTO email_gateway_config (id, provider) VALUES (1, 'mailto')`
+  ).run();
+
+  db.prepare(
+    `INSERT OR IGNORE INTO botanical_config (id, provider) VALUES (1, 'gbif_keyless')`
   ).run();
 
   const subCount = db.prepare('SELECT COUNT(*) AS cnt FROM phone_subscribers').get().cnt;

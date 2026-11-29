@@ -292,5 +292,34 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data)
     }),
-  getEmailLogs: () => request<import('./types').EmailMessageLog[]>('/email/logs')
+  getEmailLogs: () => request<import('./types').EmailMessageLog[]>('/email/logs'),
+
+  getBotanicalConfig: () =>
+    request<{
+      provider: 'gbif_keyless' | 'plantnet' | 'plant_id';
+      has_plantnet_key: boolean;
+      has_plant_id_key: boolean;
+    }>('/botanical/config'),
+  saveBotanicalConfig: (data: Record<string, unknown>) =>
+    request<{
+      provider: 'gbif_keyless' | 'plantnet' | 'plant_id';
+      has_plantnet_key: boolean;
+      has_plant_id_key: boolean;
+    }>('/botanical/config', {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    }),
+  lookupBotanical: (q: string) =>
+    request<import('./types').BotanicalLookupResult>(
+      `/botanical/lookup?q=${encodeURIComponent(q)}`
+    ),
+  identifyBotanicalImage: (data: {
+    image_data_url?: string;
+    organ?: string;
+    hint_name?: string;
+  }) =>
+    request<import('./types').BotanicalIdentifyResult>('/botanical/identify', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    })
 };

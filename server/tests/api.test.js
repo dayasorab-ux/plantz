@@ -387,6 +387,30 @@ test('plantz API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV
 
     const emailLogs = await (await fetch(`${ctx.baseUrl}/api/email/logs`)).json();
     assert.ok(emailLogs.some((e) => e.to_email === 'qa-farmer@example.com'));
+
+    // 14. Botanical Data API (GBIF + Wikipedia + PlantNet/Plant.id Config & Identify)
+    const botCfgRes = await fetch(`${ctx.baseUrl}/api/botanical/config`);
+    assert.equal(botCfgRes.status, 200);
+    const botCfg = await botCfgRes.json();
+    assert.equal(botCfg.provider, 'gbif_keyless');
+
+    const lookupRes = await fetch(
+      `${ctx.baseUrl}/api/botanical/lookup?q=${encodeURIComponent('Monstera deliciosa')}`
+    );
+    assert.equal(lookupRes.status, 200);
+    const lookupData = await lookupRes.json();
+    assert.equal(lookupData.matched, true);
+    assert.equal(lookupData.family, 'Araceae');
+
+    const identifyRes = await fetch(`${ctx.baseUrl}/api/botanical/identify`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hint_name: 'Monstera Deliciosa', organ: 'leaf' })
+    });
+    assert.equal(identifyRes.status, 200);
+    const idData = await identifyRes.json();
+    assert.equal(idData.identified, true);
+    assert.ok(idData.matched_profile && idData.matched_profile.name.includes('Monstera'));
   } finally {
     ctx.close();
   }

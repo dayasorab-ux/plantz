@@ -6,10 +6,21 @@ import {
   CheckCircle2,
   AlertTriangle,
   Leaf,
-  History
+  History,
+  Search,
+  Settings,
+  Globe2,
+  ExternalLink
 } from 'lucide-react';
 import { api } from '../api';
-import type { CropProfile, FarmPlant, PlantVisionScan, Tree } from '../types';
+import type {
+  BotanicalIdentifyResult,
+  BotanicalLookupResult,
+  CropProfile,
+  FarmPlant,
+  PlantVisionScan,
+  Tree
+} from '../types';
 
 interface PlantVisionViewProps {
   profiles: CropProfile[];
@@ -26,6 +37,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [plantName, setPlantName] = useState('Monstera Deliciosa');
   const [cropProfileId, setCropProfileId] = useState<string>('');
+  const [organ, setOrgan] = useState<'leaf' | 'flower' | 'fruit' | 'bark'>('leaf');
   const [symptoms, setSymptoms] = useState('');
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [result, setResult] = useState<PlantVisionScan | null>(null);
@@ -33,11 +45,33 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
   const [analyzing, setAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Botanical API state
+  const [botanicalConfig, setBotanicalConfig] = useState<{
+    provider: 'gbif_keyless' | 'plantnet' | 'plant_id';
+    has_plantnet_key: boolean;
+    has_plant_id_key: boolean;
+  } | null>(null);
+  const [showApiSettings, setShowApiSettings] = useState(false);
+  const [apiProvider, setApiProvider] = useState<'gbif_keyless' | 'plantnet' | 'plant_id'>('gbif_keyless');
+  const [plantnetKey, setPlantnetKey] = useState('');
+  const [plantIdKey, setPlantIdKey] = useState('');
+  const [identifyResult, setIdentifyResult] = useState<BotanicalIdentifyResult | null>(null);
+  const [lookupQuery, setLookupQuery] = useState('');
+  const [lookupResult, setLookupResult] = useState<BotanicalLookupResult | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     api.getVisionScans().then(setHistory).catch(() => {});
+    api
+      .getBotanicalConfig()
+      .then((cfg) => {
+        setBotanicalConfig(cfg);
+        setApiProvider(cfg.provider);
+      })
+      .catch(() => {});
   }, []);
 
   const housePlants = useMemo(
@@ -49,7 +83,6 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
     [profiles]
   );
 
-  // Build unified plant list across House Plants, Crops/Orchards, Registered Trees, and Farm Nursery Plants
   const allSelectablePlants = useMemo(() => {
     const list: Array<{
       key: string;
@@ -124,7 +157,63 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
     }
   };
 
-  const analyzeImageElement = async (img: HTMLImageElement, previewDataUrl: string) => {
+  const handleSaveApiConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const saved = await api.saveBotanicalConfig({
+      provider: apiProvider,
+      plantnet_api_key: plantnetKey,
+      plant_id_api_key: plantIdKey
+    });
+    setBotanicalConfig(saved);
+    setShowApiSettings(false);
+  };
+
+  const handleBotanicalLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!lookupQuery.trim()) return;
+    setLookingUp(true);
+    setErrorMsg('');
+    try {
+      const data = await api.lookupBotanical(lookupQuery.trim());
+      setLookupResult(data);
+      if (data.matched) {
+        setPlantName(data.wikipedia_title || data.canonical_name);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Botanical lookup failed.');
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const runBotanicalIdentify = async (imageDataUrl: string, hint: string) => {
+    try {
+      const idRes = await api.identifyBotanicalImage({
+        image_data_url: imageDataUrl,
+        organ,
+        hint_name: hint
+      });
+      setIdentifyResult(idRes);
+      if (idRes.top_match && !idRes.requires_vision_key) {
+        const displayName =
+          idRes.top_match.common_names[0] || idRes.top_match.scientific_name;
+        setPlantName(displayName);
+      }
+      if (idRes.matched_profile) {
+        setCropProfileId(String(idRes.matched_profile.id));
+      }
+      return idRes;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Botanical API identification failed.');
+      return null;
+    }
+  };
+
+  const analyzeImageElement = async (
+    img: HTMLImageElement,
+    previewDataUrl: string,
+    fileHint: string
+  ) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const size = 160;
@@ -163,9 +252,20 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
     setAnalyzing(true);
     setErrorMsg('');
     try {
+      const idRes = await runBotanicalIdentify(previewDataUrl, fileHint || plantName);
+      const effectiveProfileId = idRes?.matched_profile
+        ? idRes.matched_profile.id
+        : cropProfileId
+        ? Number(cropProfileId)
+        : null;
+      const effectiveName =
+        idRes?.top_match && !idRes.requires_vision_key
+          ? `${idRes.top_match.common_names[0] || idRes.top_match.scientific_name} (${idRes.top_match.scientific_name})`
+          : plantName || 'Plant Specimen';
+
       const scan = await api.analyzePlantPicture({
-        plant_name: plantName || 'Plant Specimen',
-        crop_profile_id: cropProfileId ? Number(cropProfileId) : null,
+        plant_name: effectiveName,
+        crop_profile_id: effectiveProfileId,
         green_ratio: greenPx / total,
         yellow_ratio: yellowPx / total,
         brown_ratio: brownPx / total,
@@ -187,12 +287,13 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
+    const baseFilename = file.name.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ');
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = String(reader.result || '');
       setPreviewUrl(dataUrl);
       const img = new Image();
-      img.onload = () => analyzeImageElement(img, dataUrl);
+      img.onload = () => analyzeImageElement(img, dataUrl, baseFilename);
       img.onerror = () => setErrorMsg('Could not decode selected image file.');
       img.src = dataUrl;
     };
@@ -209,7 +310,6 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
 
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, 160, 160);
-
     ctx.beginPath();
     ctx.ellipse(80, 80, 48, 66, Math.PI / 8, 0, Math.PI * 2);
     ctx.fillStyle =
@@ -233,6 +333,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
     setAnalyzing(true);
     setErrorMsg('');
     try {
+      await runBotanicalIdentify('', plantName);
       const scan = await api.analyzePlantPicture({
         plant_name: `${plantName} (${preset} test)`,
         crop_profile_id: cropProfileId ? Number(cropProfileId) : null,
@@ -263,14 +364,171 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
           </div>
           <div>
             <h2 className="text-base font-bold text-white">
-              No-IoT Photo Health AI ({allSelectablePlants.length} Plants & House Plants Supported)
+              Photo Health AI & Live Botanical Species Identification
             </h2>
             <p className="text-xs text-slate-400">
-              Select any house plant, crop, nursery plant, or tagged tree and snap/upload a photo for instant diagnostics & care tips.
+              Identifies plant taxonomy via live GBIF + Wikipedia Botanical API (and PlantNet / Plant.id photo recognition) across {allSelectablePlants.length} plants & house plants.
             </p>
           </div>
         </div>
+
+        <button
+          onClick={() => setShowApiSettings(!showApiSettings)}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 px-3.5 py-2 text-xs font-medium text-slate-200 shrink-0"
+        >
+          <Settings className="w-4 h-4 text-sky-400" />
+          Botanical API:{' '}
+          <span className="text-emerald-400 uppercase">
+            {botanicalConfig?.provider === 'plantnet'
+              ? 'PlantNet'
+              : botanicalConfig?.provider === 'plant_id'
+              ? 'Plant.id'
+              : 'GBIF Live'}
+          </span>
+        </button>
       </div>
+
+      {/* Botanical API Configuration Panel */}
+      {showApiSettings && (
+        <form
+          onSubmit={handleSaveApiConfig}
+          className="rounded-2xl border border-sky-500/30 bg-slate-900/80 p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-white">
+              Botanical Species Identification API Settings
+            </h3>
+            <span className="text-[11px] text-slate-400">
+              GBIF + Wikipedia works free with zero key; add a free PlantNet key (my.plantnet.org) for raw photo-to-species AI
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div>
+              <label className="text-xs text-slate-400">Identification Provider</label>
+              <select
+                value={apiProvider}
+                onChange={(e) =>
+                  setApiProvider(e.target.value as 'gbif_keyless' | 'plantnet' | 'plant_id')
+                }
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+              >
+                <option value="gbif_keyless">GBIF + Wikipedia Botanical API (Keyless)</option>
+                <option value="plantnet">PlantNet Photo Identify API + GBIF</option>
+                <option value="plant_id">Kindwise Plant.id v3 API + GBIF</option>
+              </select>
+            </div>
+
+            {apiProvider === 'plantnet' && (
+              <div className="md:col-span-2">
+                <label className="text-xs text-slate-400">
+                  PlantNet API Key {botanicalConfig?.has_plantnet_key ? '(saved)' : ''}
+                </label>
+                <input
+                  type="password"
+                  value={plantnetKey}
+                  onChange={(e) => setPlantnetKey(e.target.value)}
+                  placeholder="Paste free API key from https://my.plantnet.org/"
+                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                />
+              </div>
+            )}
+
+            {apiProvider === 'plant_id' && (
+              <div className="md:col-span-2">
+                <label className="text-xs text-slate-400">
+                  Plant.id API Key {botanicalConfig?.has_plant_id_key ? '(saved)' : ''}
+                </label>
+                <input
+                  type="password"
+                  value={plantIdKey}
+                  onChange={(e) => setPlantIdKey(e.target.value)}
+                  placeholder="Paste Plant.id v3 API key"
+                  className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowApiSettings(false)}
+              className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300"
+            >
+              Close
+            </button>
+            <button className="rounded-lg bg-sky-600 hover:bg-sky-500 px-4 py-1.5 text-xs font-semibold text-white">
+              Save Botanical API
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Live GBIF Botanical Species Search Bar */}
+      <form
+        onSubmit={handleBotanicalLookup}
+        className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
+      >
+        <div className="flex items-center gap-2 text-xs font-semibold text-sky-300 shrink-0">
+          <Globe2 className="w-4 h-4" />
+          Live Botanical Data Lookup (GBIF):
+        </div>
+        <div className="relative flex-1">
+          <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+          <input
+            value={lookupQuery}
+            onChange={(e) => setLookupQuery(e.target.value)}
+            placeholder="Identify/lookup any plant or scientific name (e.g., Monstera deliciosa, Azadirachta indica, Peace Lily)..."
+            className="w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
+          />
+        </div>
+        <button
+          disabled={lookingUp}
+          className="rounded-xl bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-semibold text-white shrink-0"
+        >
+          {lookingUp ? 'Searching GBIF...' : 'Lookup Species'}
+        </button>
+      </form>
+
+      {lookupResult && (
+        <div className="rounded-2xl border border-sky-500/30 bg-slate-900/80 p-4 flex flex-col sm:flex-row items-start gap-4">
+          {lookupResult.thumbnail_url && (
+            <img
+              src={lookupResult.thumbnail_url}
+              alt={lookupResult.canonical_name}
+              className="h-20 w-20 rounded-xl object-cover border border-slate-700 shrink-0"
+            />
+          )}
+          <div className="flex-1 min-w-0 space-y-1 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-bold text-white">
+                {lookupResult.wikipedia_title || lookupResult.canonical_name}
+              </span>
+              <span className="italic text-emerald-300">{lookupResult.scientific_name}</span>
+              <span className="rounded bg-sky-500/20 px-2 py-0.5 text-[10px] text-sky-300">
+                Family: {lookupResult.family} • Genus: {lookupResult.genus}
+              </span>
+              {lookupResult.gbif_key && (
+                <span className="text-[10px] text-slate-400">GBIF #{lookupResult.gbif_key}</span>
+              )}
+            </div>
+            {lookupResult.wikipedia_summary && (
+              <p className="text-slate-300 leading-relaxed">{lookupResult.wikipedia_summary}</p>
+            )}
+            {lookupResult.wikipedia_url && (
+              <a
+                href={lookupResult.wikipedia_url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-sky-400 hover:underline pt-0.5"
+              >
+                Botanical Reference <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
+          </div>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 px-4 py-2.5 text-xs text-rose-200">
@@ -305,7 +563,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
             ))}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="text-xs text-slate-400">Select Any Plant</label>
               <select
@@ -322,12 +580,25 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-xs text-slate-400">Custom Specimen Label</label>
+              <label className="text-xs text-slate-400">Specimen / Hint Name</label>
               <input
                 value={plantName}
                 onChange={(e) => setPlantName(e.target.value)}
                 className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
               />
+            </div>
+            <div>
+              <label className="text-xs text-slate-400">Plant Part (Organ)</label>
+              <select
+                value={organ}
+                onChange={(e) => setOrgan(e.target.value as 'leaf' | 'flower' | 'fruit' | 'bark')}
+                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white"
+              >
+                <option value="leaf">Leaf</option>
+                <option value="flower">Flower</option>
+                <option value="fruit">Fruit</option>
+                <option value="bark">Bark</option>
+              </select>
             </div>
           </div>
 
@@ -341,7 +612,6 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
             />
           </div>
 
-          {/* Dropzone / Camera Button */}
           <input
             ref={fileInputRef}
             type="file"
@@ -353,13 +623,13 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
 
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="cursor-pointer rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-slate-950/70 p-6 text-center transition flex flex-col items-center justify-center gap-2 min-h-48"
+            className="cursor-pointer rounded-2xl border-2 border-dashed border-slate-700 hover:border-emerald-500/60 bg-slate-950/70 p-6 text-center transition flex flex-col items-center justify-center gap-2 min-h-44"
           >
             {previewUrl ? (
               <img
                 src={previewUrl}
                 alt="Plant preview"
-                className="max-h-44 rounded-xl object-contain"
+                className="max-h-40 rounded-xl object-contain"
               />
             ) : (
               <>
@@ -370,7 +640,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
                   Tap to Capture Photo or Upload Plant Image
                 </div>
                 <div className="text-xs text-slate-400">
-                  Supports all house plants, crops & trees (JPG, PNG, WEBP)
+                  Identifies species via Botanical API & checks leaf health
                 </div>
               </>
             )}
@@ -402,12 +672,12 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
           </div>
         </div>
 
-        {/* Diagnostic Report & Recommendations */}
+        {/* Botanical ID + Diagnostic Report */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 flex flex-col gap-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-3">
             <h3 className="text-sm font-bold text-white flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-emerald-400" />
-              Visual Health Diagnosis & Tips
+              Botanical Identification & Health Diagnosis
             </h3>
             {result && (
               <span
@@ -419,18 +689,59 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
                     : 'bg-rose-500/20 text-rose-300'
                 }`}
               >
-                Score: {result.health_score}/100
+                Health: {result.health_score}/100
               </span>
             )}
           </div>
 
+          {identifyResult && (
+            <div className="rounded-xl border border-sky-500/30 bg-sky-950/20 p-3.5 text-xs space-y-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-sky-300 flex items-center gap-1.5">
+                  <Globe2 className="w-3.5 h-3.5" />
+                  {identifyResult.provider_used}
+                </span>
+                {identifyResult.top_match && (
+                  <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                    Match {identifyResult.top_match.score_pct}%
+                  </span>
+                )}
+              </div>
+
+              {identifyResult.top_match ? (
+                <div>
+                  <div className="text-white font-semibold">
+                    {identifyResult.top_match.common_names[0] ||
+                      identifyResult.top_match.scientific_name}{' '}
+                    <span className="italic text-emerald-300">
+                      ({identifyResult.top_match.scientific_name})
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Family: {identifyResult.top_match.family} • Genus:{' '}
+                    {identifyResult.top_match.genus}
+                    {identifyResult.botanical?.gbif_key
+                      ? ` • GBIF #${identifyResult.botanical.gbif_key}`
+                      : ''}
+                  </div>
+                </div>
+              ) : (
+                <div className="text-slate-300">No species match returned for hint.</div>
+              )}
+
+              {identifyResult.notice && (
+                <div className="text-[11px] text-amber-300 pt-1">{identifyResult.notice}</div>
+              )}
+            </div>
+          )}
+
           {analyzing ? (
             <div className="py-16 text-center text-xs text-emerald-300 animate-pulse">
-              Analyzing leaf chlorophyll & necrosis biomarkers...
+              Querying Botanical Data API & analyzing leaf biomarkers...
             </div>
           ) : !result ? (
-            <div className="py-16 text-center text-xs text-slate-500">
-              Select a plant (e.g. Monstera, Snake Plant, Peace Lily, or Tomato) and upload a picture or run a sample test.
+            <div className="py-12 text-center text-xs text-slate-500">
+              Upload a plant photo or run a quick sample test to identify taxonomy and get tailored care tips.
             </div>
           ) : (
             <div className="space-y-4">

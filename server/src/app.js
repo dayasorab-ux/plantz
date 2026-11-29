@@ -9,6 +9,7 @@ import { computeAdaptiveWatering, analyzePlantVisuals } from './irrigation.js';
 import { executeIdeScript } from './ideRunner.js';
 import { buildDataPacket, dispatchToPhone, normalizePhone } from './sms.js';
 import { dispatchEmail } from './email.js';
+import { lookupBotanicalSpecies, identifyPlantFromImage } from './botanical.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -2221,6 +2222,102 @@ public class IoTController {
       .prepare('SELECT * FROM email_messages ORDER BY sent_at DESC LIMIT 60')
       .all();
     res.json(rows);
+  });
+
+  // --- BOTANICAL DATA API (GBIF + WIKIPEDIA + PLANTNET / PLANT.ID) ---
+  app.get('/api/botanical/config', (_req, res) => {
+    const cfg = db.prepare('SELECT * FROM botanical_config WHERE id = 1').get() || {
+      provider: 'gbif_keyless'
+    };
+    res.json({
+      provider: cfg.provider,
+      has_plantnet_key: Boolean(cfg.plantnet_api_key || process.env.PLANTNET_API_KEY),
+      has_plant_id_key: Boolean(cfg.plant_id_api_key || process.env.PLANT_ID_API_KEY)
+    });
+  });
+
+  app.put('/api/botanical/config', (req, res) => {
+    const {
+      provider = 'gbif_keyless',
+      plantnet_api_key,
+      plant_id_api_key
+    } = req.body || {};
+
+    const existing = db.prepare('SELECT * FROM botanical_config WHERE id = 1').get();
+    const pnKey =
+      plantnet_api_key !== undefined && plantnet_api_key !== ''
+        ? plantnet_api_key.trim()
+        : existing?.plantnet_api_key || '';
+    const pidKey =
+      plant_id_api_key !== undefined && plant_id_api_key !== ''
+        ? plant_id_api_key.trim()
+        : existing?.plant_id_api_key || '';
+
+    db.prepare(
+      `UPDATE botanical_config
+       SET provider = ?, plantnet_api_key = ?, plant_id_api_key = ?, updated_at = ?
+       WHERE id = 1`
+    ).run(provider, pnKey, pidKey, new Date().toISOString());
+
+    res.json({
+      provider,
+      has_plantnet_key: Boolean(pnKey),
+      has_plant_id_key: Boolean(pidKey)
+    });
+  });
+
+  app.get('/api/botanical/lookup', async (req, res) => {
+    const q = String(req.query.q || '').trim();
+    if (!q) return res.status(400).json({ error: 'Query parameter q is required.' });
+    try {
+      const result = await lookupBotanicalSpecies(q);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.post('/api/botanical/identify', async (req, res) => {
+    const { image_data_url = '', organ = 'leaf', hint_name = '' } = req.body || {};
+    try {
+      const identification = await identifyPlantFromImage({
+        db,
+        imageDataUrl: image_data_url,
+        organ,
+        hintName: hint_name
+      });
+
+      // Match identified species against local crop/house-plant profiles if possible
+      let matchedProfile = null;
+      const searchTerms = [
+        identification.top_match?.scientific_name,
+        ...(identification.top_match?.common_names || []),
+        identification.botanical?.canonical_name,
+        hint_name
+      ]
+        .filter(Boolean)
+        .map((s) => String(s).toLowerCase());
+
+      if (searchTerms.length > 0) {
+        const profiles = db.prepare('SELECT * FROM crop_profiles').all();
+        matchedProfile =
+          profiles.find((p) => {
+            const pname = p.name.toLowerCase();
+            return searchTerms.some(
+              (term) =>
+                pname.includes(term.split(' ')[0]) ||
+                term.includes(pname.split(' ')[0].replace(/[^a-z]/g, ''))
+            );
+          }) || null;
+      }
+
+      res.json({
+        ...identification,
+        matched_profile: matchedProfile
+      });
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
   });
 
   // Serve static frontend in production if built
