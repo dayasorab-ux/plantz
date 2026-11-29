@@ -170,14 +170,8 @@ export function createSimulator(db, broadcast) {
   }
 
   // Respect saved simulation preference across server restarts
-  const savedPref = db
-    .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
-    .get();
-  if (!savedPref || savedPref.value !== '0') {
-    start(intervalMs);
-  } else {
-    running = false;
-  }
+  // Always start the simulator on server startup (ignore saved preference)
+  start(intervalMs);
 
   return {
     start,
