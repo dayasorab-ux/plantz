@@ -13,6 +13,10 @@
     "dev:client": "npm --prefix client run dev",
     "build": "npm --prefix client run build",
     "start": "node server/src/index.js",
-    "test": "node server/tests/api.test.js"
+    "test": "node server/tests/api.test.js",
+    "ppt": "node scripts/generate-ppt.mjs"
+  },
+  "devDependencies": {
+    "pptxgenjs": "^4.0.1"
   }
 }
