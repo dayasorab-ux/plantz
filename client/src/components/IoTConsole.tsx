@@ -5,7 +5,6 @@ import {
   Battery,
   Wifi,
   Play,
-  Pause,
   Zap,
   Plus,
   Code2,
@@ -25,13 +24,15 @@ import {
   Legend
 } from 'recharts';
 import { api } from '../api';
-import type { IoTDevice, SensorReading, Site } from '../types';
+import type { AppMode, IoTDevice, SensorReading, Site } from '../types';
 
 interface IoTConsoleProps {
   devices: IoTDevice[];
   sites: Site[];
   liveReadings: SensorReading[];
   simulatorRunning: boolean;
+  appMode: AppMode;
+  onSwitchMode: (mode: AppMode) => void;
   onRefresh: () => void;
 }
 
@@ -40,6 +41,8 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
   sites,
   liveReadings,
   simulatorRunning,
+  appMode,
+  onSwitchMode,
   onRefresh
 }) => {
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>('all');
@@ -94,35 +97,38 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const handleToggleSimulator = async () => {
-    await api.controlSimulator(simulatorRunning ? 'stop' : 'start');
-    onRefresh();
-  };
-
   const handleInjectAnomaly = async () => {
-    const res = await api.simulateAnomaly(anomalyDev, anomalyType);
-    setStatusBanner(
-      `Injected '${anomalyType}' telemetry on ${anomalyDev}: Soil Moisture ${res.reading.soil_moisture_pct}%, Temp ${res.reading.air_temp_c}°C (${res.triggeredAlerts.length} alert(s) triggered)`
-    );
-    onRefresh();
+    try {
+      const res = await api.simulateAnomaly(anomalyDev, anomalyType);
+      setStatusBanner(
+        `Injected '${anomalyType}' telemetry on ${anomalyDev}: Soil Moisture ${res.reading.soil_moisture_pct}%, Temp ${res.reading.air_temp_c}°C (${res.triggeredAlerts.length} alert(s) triggered)`
+      );
+      onRefresh();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Anomaly simulation failed.');
+    }
   };
 
   const handleTestLiveIngest = async (dev: IoTDevice) => {
-    const res = await api.ingestManual(dev.api_key, {
-      device_id: dev.device_id,
-      soil_moisture_pct: 44.2,
-      soil_temp_c: 22.8,
-      air_temp_c: 27.1,
-      humidity_pct: 66.0,
-      soil_ph: 6.5,
-      light_lux: 31200,
-      rainfall_mm: 0,
-      battery_pct: dev.battery_pct
-    });
-    setStatusBanner(
-      `HTTP POST /api/iot/ingest accepted for ${dev.device_id} (API Key verified, reading #${res.reading.id} stored).`
-    );
-    onRefresh();
+    try {
+      const res = await api.ingestManual(dev.api_key, {
+        device_id: dev.device_id,
+        soil_moisture_pct: 44.2,
+        soil_temp_c: 22.8,
+        air_temp_c: 27.1,
+        humidity_pct: 66.0,
+        soil_ph: 6.5,
+        light_lux: 31200,
+        rainfall_mm: 0,
+        battery_pct: dev.battery_pct
+      });
+      setStatusBanner(
+        `HTTP POST /api/iot/ingest accepted for ${dev.device_id} (API Key verified, reading #${res.reading.id} stored).`
+      );
+      onRefresh();
+    } catch (err) {
+      setStatusBanner(err instanceof Error ? err.message : 'Telemetry ingest failed.');
+    }
   };
 
   const handleCreateDevice = async (e: React.FormEvent) => {
@@ -159,11 +165,10 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-center gap-3">
           <div
-            className={`h-10 w-10 rounded-xl flex items-center justify-center ${
-              simulatorRunning
-                ? 'bg-emerald-500/20 text-emerald-400 animate-pulse'
-                : 'bg-slate-800 text-slate-400'
-            }`}
+            className={`h-10 w-10 rounded-xl flex items-center justify-center ${appMode === 'demo' && simulatorRunning
+              ? 'bg-emerald-500/20 text-emerald-400 animate-pulse'
+              : 'bg-sky-500/15 text-sky-400'
+              }`}
           >
             <Radio className="w-5 h-5" />
           </div>
@@ -172,50 +177,52 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
               IoT Telemetry & Hardware Connectivity Hub
             </h2>
             <p className="text-xs text-slate-400">
-              WebSocket stream {simulatorRunning ? 'LIVE (auto-streaming)' : 'PAUSED'} • REST API{' '}
-              <code className="text-sky-300">POST /api/iot/ingest</code>
+              {appMode === 'demo'
+                ? `Demo Mode • Simulation ${simulatorRunning ? 'LIVE (auto-streaming)' : 'ON'} • `
+                : 'Normal Mode (Simulation OFF — Real Hardware Only) • '}
+              REST API <code className="text-sky-300">POST /api/iot/ingest</code>
             </p>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center gap-2.5 rounded-xl border border-slate-700 bg-slate-950 px-3 py-1.5">
-            <span className="text-xs font-medium text-slate-300">Simulation</span>
+          <div className="inline-flex items-center rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs">
             <button
               type="button"
-              role="switch"
-              aria-checked={simulatorRunning}
-              onClick={handleToggleSimulator}
-              className={`relative inline-flex h-5 w-10 cursor-pointer items-center rounded-full transition ${
-                simulatorRunning ? 'bg-emerald-600' : 'bg-slate-700'
-              }`}
-              title={simulatorRunning ? 'Turn simulation OFF' : 'Turn simulation ON'}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition ${
-                  simulatorRunning ? 'translate-x-5.5' : 'translate-x-1'
+              onClick={() => onSwitchMode('normal')}
+              className={`rounded-lg px-2.5 py-1 font-semibold transition ${appMode === 'normal'
+                ? 'bg-sky-600 text-white'
+                : 'text-slate-400 hover:text-white'
                 }`}
-              />
-            </button>
-            <span
-              className={`text-[11px] font-bold uppercase ${
-                simulatorRunning ? 'text-emerald-400' : 'text-slate-400'
-              }`}
             >
-              {simulatorRunning ? 'ON' : 'OFF'}
-            </span>
+              Normal Mode
+            </button>
+            <button
+              type="button"
+              onClick={() => onSwitchMode('demo')}
+              className={`rounded-lg px-2.5 py-1 font-semibold transition ${appMode === 'demo'
+                ? 'bg-emerald-600 text-white'
+                : 'text-slate-400 hover:text-white'
+                }`}
+            >
+              Demo Mode
+            </button>
           </div>
 
-          {!simulatorRunning && (
+          {appMode === 'demo' && (
             <button
               onClick={async () => {
-                await api.controlSimulator('tick');
-                onRefresh();
+                try {
+                  await api.controlSimulator('tick');
+                  onRefresh();
+                } catch (err) {
+                  setStatusBanner(err instanceof Error ? err.message : 'Tick failed.');
+                }
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 hover:bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 transition"
             >
               <Play className="w-3.5 h-3.5 text-emerald-400" />
-              Emit 1 Reading
+              Emit 1 Demo Reading
             </button>
           )}
 
@@ -238,52 +245,54 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
         </div>
       )}
 
-      {/* Anomaly Testbed */}
-      <div className="rounded-2xl border border-amber-500/25 bg-amber-950/15 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
-          <div>
-            <div className="text-xs font-semibold text-amber-200">
-              Field Anomaly & Alert Pipeline Simulator
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Inject extreme field readings through the live ingestion pipeline to verify instant alerting & auto-irrigation tasks.
+      {/* Anomaly Testbed (Demo Mode only) */}
+      {appMode === 'demo' && (
+        <div className="rounded-2xl border border-amber-500/25 bg-amber-950/15 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+            <div>
+              <div className="text-xs font-semibold text-amber-200">
+                Field Anomaly & Alert Pipeline Simulator
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Inject extreme field readings through the live ingestion pipeline to verify instant alerting & auto-irrigation tasks.
+              </div>
             </div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={anomalyDev}
+              onChange={(e) => setAnomalyDev(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
+            >
+              {devices.map((d) => (
+                <option key={d.device_id} value={d.device_id}>
+                  {d.device_id}
+                </option>
+              ))}
+            </select>
+            <select
+              value={anomalyType}
+              onChange={(e) => setAnomalyType(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
+            >
+              <option value="drought">Drought Spike (Soil Moisture &lt; 19%)</option>
+              <option value="heatwave">Heatwave (&gt; 40°C)</option>
+              <option value="frost">Frost Event (&lt; 3°C)</option>
+              <option value="acid_rain">Acid Rain (pH &lt; 5.0)</option>
+              <option value="low_battery">Low Node Battery (&lt; 16%)</option>
+              <option value="recovery">Restore Normal Baseline</option>
+            </select>
+            <button
+              onClick={handleInjectAnomaly}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition"
+            >
+              <Zap className="w-3.5 h-3.5" />
+              Trigger Event
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={anomalyDev}
-            onChange={(e) => setAnomalyDev(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
-          >
-            {devices.map((d) => (
-              <option key={d.device_id} value={d.device_id}>
-                {d.device_id}
-              </option>
-            ))}
-          </select>
-          <select
-            value={anomalyType}
-            onChange={(e) => setAnomalyType(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200"
-          >
-            <option value="drought">Drought Spike (Soil Moisture &lt; 19%)</option>
-            <option value="heatwave">Heatwave (&gt; 40°C)</option>
-            <option value="frost">Frost Event (&lt; 3°C)</option>
-            <option value="acid_rain">Acid Rain (pH &lt; 5.0)</option>
-            <option value="low_battery">Low Node Battery (&lt; 16%)</option>
-            <option value="recovery">Restore Normal Baseline</option>
-          </select>
-          <button
-            onClick={handleInjectAnomaly}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            Trigger Event
-          </button>
-        </div>
-      </div>
+      )}
 
       {/* Live Telemetry Multi-Metric Chart */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
@@ -372,11 +381,10 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
                   </div>
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                    dev.status === 'online'
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                      : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                  }`}
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${dev.status === 'online'
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    }`}
                 >
                   {dev.status}
                 </span>
@@ -468,11 +476,10 @@ export const IoTConsole: React.FC<IoTConsoleProps> = ({
                 <button
                   key={t}
                   onClick={() => setSnippetTab(t)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase ${
-                    snippetTab === t
-                      ? 'bg-sky-600 text-white'
-                      : 'bg-slate-900 text-slate-400 hover:text-white'
-                  }`}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold uppercase ${snippetTab === t
+                    ? 'bg-sky-600 text-white'
+                    : 'bg-slate-900 text-slate-400 hover:text-white'
+                    }`}
                 >
                   {t === 'esp32' ? 'ESP32 / Arduino C++' : t === 'python' ? 'Raspberry Pi Python' : 'cURL'}
                 </button>

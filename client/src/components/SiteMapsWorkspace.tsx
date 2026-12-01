@@ -53,6 +53,8 @@ export const SiteMapsWorkspace: React.FC<SiteMapsWorkspaceProps> = ({
   const [statusMsg, setStatusMsg] = useState('');
   const [fillCount, setFillCount] = useState(25);
   const [fillProfileId, setFillProfileId] = useState<number>(cropProfiles[0]?.id || 1);
+  const [rowsDraft, setRowsDraft] = useState<string>('4');
+  const [colsDraft, setColsDraft] = useState<string>('6');
 
   // New Tab Modal state
   const [newTabTitle, setNewTabTitle] = useState('');
@@ -97,6 +99,13 @@ export const SiteMapsWorkspace: React.FC<SiteMapsWorkspaceProps> = ({
   }, [cropProfiles, fillProfileId]);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0] || null;
+
+  useEffect(() => {
+    if (activeTab) {
+      setRowsDraft(String(activeTab.rows_count));
+      setColsDraft(String(activeTab.cols_count));
+    }
+  }, [activeTab?.id, activeTab?.rows_count, activeTab?.cols_count]);
 
   // O(1) lookup map for large grids up to 50x50 (2,500 dots)
   const cellBySlot = useMemo(() => {
@@ -501,12 +510,21 @@ export const SiteMapsWorkspace: React.FC<SiteMapsWorkspaceProps> = ({
                       type="number"
                       min={1}
                       max={50}
-                      value={activeTab.rows_count}
-                      onChange={(e) =>
-                        saveTabPatch(activeTab.id, {
-                          rows_count: Math.max(1, Math.min(50, Number(e.target.value) || 1))
-                        })
-                      }
+                      value={rowsDraft}
+                      onChange={(e) => {
+                        setRowsDraft(e.target.value);
+                        const num = Number(e.target.value);
+                        if (Number.isFinite(num) && num >= 1 && num <= 50) {
+                          saveTabPatch(activeTab.id, { rows_count: num });
+                        }
+                      }}
+                      onBlur={() => {
+                        const clamped = Math.max(1, Math.min(50, Number(rowsDraft) || 1));
+                        setRowsDraft(String(clamped));
+                        if (clamped !== activeTab.rows_count) {
+                          saveTabPatch(activeTab.id, { rows_count: clamped });
+                        }
+                      }}
                       className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center text-white"
                     />
                   </label>
@@ -516,12 +534,21 @@ export const SiteMapsWorkspace: React.FC<SiteMapsWorkspaceProps> = ({
                       type="number"
                       min={1}
                       max={50}
-                      value={activeTab.cols_count}
-                      onChange={(e) =>
-                        saveTabPatch(activeTab.id, {
-                          cols_count: Math.max(1, Math.min(50, Number(e.target.value) || 1))
-                        })
-                      }
+                      value={colsDraft}
+                      onChange={(e) => {
+                        setColsDraft(e.target.value);
+                        const num = Number(e.target.value);
+                        if (Number.isFinite(num) && num >= 1 && num <= 50) {
+                          saveTabPatch(activeTab.id, { cols_count: num });
+                        }
+                      }}
+                      onBlur={() => {
+                        const clamped = Math.max(1, Math.min(50, Number(colsDraft) || 1));
+                        setColsDraft(String(clamped));
+                        if (clamped !== activeTab.cols_count) {
+                          saveTabPatch(activeTab.id, { cols_count: clamped });
+                        }
+                      }}
                       className="w-16 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-center text-white"
                     />
                   </label>

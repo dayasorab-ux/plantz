@@ -77,8 +77,20 @@ export const api = {
     if (params?.limit) q.set('limit', String(params.limit));
     return request<import('./types').SensorReading[]>(`/iot/readings?${q.toString()}`);
   },
+  getSystemMode: () =>
+    request<{ mode: 'demo' | 'normal'; running: boolean; serverless?: boolean; intervalMs?: number }>(
+      '/system/mode'
+    ),
+  setSystemMode: (mode: 'demo' | 'normal') =>
+    request<{ mode: 'demo' | 'normal'; running: boolean; serverless?: boolean; intervalMs?: number }>(
+      '/system/mode',
+      {
+        method: 'POST',
+        body: JSON.stringify({ mode })
+      }
+    ),
   controlSimulator: (action: 'start' | 'stop' | 'toggle' | 'tick', intervalMs?: number) =>
-    request<{ running: boolean; intervalMs?: number }>('/iot/simulator', {
+    request<{ mode?: 'demo' | 'normal'; running: boolean; intervalMs?: number }>('/iot/simulator', {
       method: 'POST',
       body: JSON.stringify({ action, intervalMs })
     }),

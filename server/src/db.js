@@ -867,6 +867,10 @@ function seedExtendedModulesIfEmpty(db) {
     `INSERT OR IGNORE INTO app_settings (key, value) VALUES ('simulator_enabled', '1')`
   ).run();
 
+  db.prepare(
+    `INSERT OR IGNORE INTO app_settings (key, value) VALUES ('app_mode', 'demo')`
+  ).run();
+
   const subCount = db.prepare('SELECT COUNT(*) AS cnt FROM phone_subscribers').get().cnt;
   if (subCount === 0) {
     const insertSub = db.prepare(`

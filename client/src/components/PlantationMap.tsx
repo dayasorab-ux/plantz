@@ -64,7 +64,7 @@ export const PlantationMap: React.FC<PlantationMapProps> = ({
 
         <div className="flex items-center gap-2">
           <select
-            value={selectedSiteId === 'all' && activeSite ? activeSite.id : selectedSiteId}
+            value={selectedSiteId === 'all' ? (activeSite?.id ?? '') : selectedSiteId}
             onChange={(e) => onSelectSite(Number(e.target.value))}
             className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-emerald-500 focus:outline-none"
           >
@@ -102,9 +102,8 @@ export const PlantationMap: React.FC<PlantationMapProps> = ({
       </div>
 
       <div
-        className={`relative overflow-hidden rounded-xl border border-slate-800 bg-gradient-to-br from-slate-950 via-emerald-950/20 to-slate-950 ${
-          compact ? 'h-64' : 'h-96'
-        }`}
+        className={`relative overflow-hidden rounded-xl border border-slate-800 bg-gradient-to-br from-slate-950 via-emerald-950/20 to-slate-950 ${compact ? 'h-64' : 'h-96'
+          }`}
       >
         <svg
           viewBox="0 0 100 100"

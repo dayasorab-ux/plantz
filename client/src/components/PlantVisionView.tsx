@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import type {
+  AppMode,
   BotanicalIdentifyResult,
   BotanicalLookupResult,
   CropProfile,
@@ -26,12 +27,14 @@ interface PlantVisionViewProps {
   profiles: CropProfile[];
   trees: Tree[];
   farmPlants: FarmPlant[];
+  appMode?: AppMode;
 }
 
 export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
   profiles,
   trees,
-  farmPlants
+  farmPlants,
+  appMode = 'demo'
 }) => {
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'house' | 'crops' | 'trees' | 'farm'>('all');
   const [selectedKey, setSelectedKey] = useState<string>('');
@@ -249,10 +252,15 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
       }
     }
 
+    const isGenericFile = /^(img|dsc|pxl|screenshot|whatsapp|photo|image|cam|\d)/i.test(
+      fileHint.trim()
+    );
+    const effectiveHint = fileHint && !isGenericFile ? fileHint : plantName;
+
     setAnalyzing(true);
     setErrorMsg('');
     try {
-      const idRes = await runBotanicalIdentify(previewDataUrl, fileHint || plantName);
+      const idRes = await runBotanicalIdentify(previewDataUrl, effectiveHint);
       const effectiveProfileId = idRes?.matched_profile
         ? idRes.matched_profile.id
         : cropProfileId
@@ -645,6 +653,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
             )}
           </div>
 
+          {appMode === 'demo' && (
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <span className="text-[11px] text-slate-400">Quick sample test:</span>
             <button
@@ -669,6 +678,7 @@ export const PlantVisionView: React.FC<PlantVisionViewProps> = ({
               Dry / Scorched Leaf
             </button>
           </div>
+          )}
         </div>
 
         {/* Botanical ID + Diagnostic Report */}

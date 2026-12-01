@@ -1,4 +1,5 @@
 import { createDatabase } from '../server/src/db.js';
+import { createSimulator } from '../server/src/simulator.js';
 import { createApp } from '../server/src/app.js';
 
 let cachedApp = null;
@@ -6,9 +7,10 @@ let cachedApp = null;
 function getApp() {
   if (!cachedApp) {
     const db = createDatabase();
+    const simulator = createSimulator(db, null, { serverless: true });
     cachedApp = createApp({
       db,
-      simulator: null,
+      simulator,
       broadcast: null
     });
   }

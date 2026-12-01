@@ -5,10 +5,9 @@ client/dist/
 server/data/
 .vercel/
 .env
+.env*
 *.db
 *.db-wal
 *.db-shm
 *.log
 ~$*
-
-.vercel

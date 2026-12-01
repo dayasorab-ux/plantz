@@ -171,6 +171,8 @@ export interface MaintenanceTask {
   notes: string;
 }
 
+export type AppMode = 'demo' | 'normal';
+
 export interface DashboardSummary {
   trees: {
     total_trees: number;
@@ -201,8 +203,11 @@ export interface DashboardSummary {
     avg_soil_ph: number;
   };
   sites: Site[];
+  mode?: AppMode;
   simulator: {
+    mode?: AppMode;
     running: boolean;
+    serverless?: boolean;
     intervalMs?: number;
   };
 }

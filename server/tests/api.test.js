@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createDatabase } from '../src/db.js';
+import { createSimulator } from '../src/simulator.js';
 import { createApp } from '../src/app.js';
 
 function startTestServer() {
@@ -12,7 +13,8 @@ function startTestServer() {
   const db = createDatabase(tmpDb);
   const events = [];
   const broadcast = (evt) => events.push(evt);
-  const app = createApp({ db, simulator: null, broadcast });
+  const simulator = createSimulator(db, broadcast, { serverless: true });
+  const app = createApp({ db, simulator, broadcast });
   const server = http.createServer(app);
 
   return new Promise((resolve) => {
@@ -20,6 +22,7 @@ function startTestServer() {
       const addr = server.address();
       resolve({
         baseUrl: `http://127.0.0.1:${addr.port}`,
+        db,
         events,
         close: () => {
           server.close();
@@ -412,7 +415,7 @@ test('plantz API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV
     assert.equal(idData.identified, true);
     assert.ok(idData.matched_profile && idData.matched_profile.name.includes('Monstera'));
 
-    // 15. Simulator ON/OFF toggle persistence
+    // 15. Demo Mode vs Normal Mode & Simulator toggle persistence
     const simOff = await (
       await fetch(`${ctx.baseUrl}/api/iot/simulator`, {
         method: 'POST',
@@ -421,18 +424,52 @@ test('plantz API: seeding, tree CRUD, IoT ingest, alert trigger, analytics & CSV
       })
     ).json();
     assert.equal(simOff.running, false);
+    assert.equal(simOff.mode, 'normal');
 
     const simState = await (await fetch(`${ctx.baseUrl}/api/iot/simulator`)).json();
     assert.equal(simState.running, false);
+    assert.equal(simState.mode, 'normal');
 
-    const simOn = await (
-      await fetch(`${ctx.baseUrl}/api/iot/simulator`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: true })
-      })
-    ).json();
-    assert.equal(simOn.running, true);
+    // Simulation tick and anomaly must be blocked in Normal Mode
+    const blockedTickRes = await fetch(`${ctx.baseUrl}/api/iot/simulator`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'tick' })
+    });
+    assert.equal(blockedTickRes.status, 409);
+
+    const blockedAnomalyRes = await fetch(`${ctx.baseUrl}/api/iot/simulate-anomaly`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ device_id: 'SG-NODE-01', anomaly_type: 'drought' })
+    });
+    assert.equal(blockedAnomalyRes.status, 409);
+
+    // Saved Normal Mode persists across fresh simulator instantiation
+    const restartedSim = createSimulator(ctx.db, null, { serverless: true });
+    assert.equal(restartedSim.status().mode, 'normal');
+    assert.equal(restartedSim.status().running, false);
+
+    // Switch back to Demo Mode via /api/system/mode
+    const demoRes = await fetch(`${ctx.baseUrl}/api/system/mode`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode: 'demo' })
+    });
+    assert.equal(demoRes.status, 200);
+    const demoMode = await demoRes.json();
+    assert.equal(demoMode.mode, 'demo');
+    assert.equal(demoMode.running, true);
+
+    // Profile PATCH with empty preferred_site_id should safely coerce to null
+    const patchProfRes = await fetch(`${ctx.baseUrl}/api/profiles/${createdProf.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ preferred_site_id: '' })
+    });
+    assert.equal(patchProfRes.status, 200);
+    const patchedProf = await patchProfRes.json();
+    assert.equal(patchedProf.preferred_site_id, null);
   } finally {
     ctx.close();
   }

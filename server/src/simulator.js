@@ -1,10 +1,33 @@
 import { ingestTelemetry } from './telemetry.js';
 
-export function createSimulator(db, broadcast) {
+export function createSimulator(db, broadcast, options = {}) {
+  const { serverless = false } = options;
   let timer = null;
-  let running = true;
   let intervalMs = 6000;
   const anomalyOverrides = new Map();
+
+  function readSavedMode() {
+    try {
+      const modeRow = db
+        .prepare("SELECT value FROM app_settings WHERE key = 'app_mode'")
+        .get();
+      if (modeRow && (modeRow.value === 'demo' || modeRow.value === 'normal')) {
+        return modeRow.value;
+      }
+      const simRow = db
+        .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
+        .get();
+      if (simRow && simRow.value === '0') {
+        return 'normal';
+      }
+    } catch {
+      // ignore
+    }
+    return 'demo';
+  }
+
+  let mode = readSavedMode();
+  let running = mode === 'demo';
 
   function generateReadingForDevice(device) {
     const latest = db
@@ -93,9 +116,11 @@ export function createSimulator(db, broadcast) {
   }
 
   function tick() {
-    if (!running) return;
+    if (mode !== 'demo' || !running) {
+      return { skipped: true, reason: 'Normal mode active (simulation disabled).' };
+    }
     const devices = db.prepare("SELECT * FROM iot_devices WHERE status != 'offline'").all();
-    if (devices.length === 0) return;
+    if (devices.length === 0) return { skipped: false, emitted: 0 };
 
     // Emit readings for 2 devices per tick so the live feed feels lively without flooding DB
     const count = Math.min(2, devices.length);
@@ -105,10 +130,15 @@ export function createSimulator(db, broadcast) {
       const payload = generateReadingForDevice(dev);
       ingestTelemetry(db, dev, payload, broadcast);
     }
+    return { skipped: false, emitted: count };
   }
 
-  function persistSetting(enabled) {
+  function persistSetting(nextMode, enabled) {
     try {
+      db.prepare(
+        `INSERT INTO app_settings (key, value) VALUES ('app_mode', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+      ).run(nextMode);
       db.prepare(
         `INSERT INTO app_settings (key, value) VALUES ('simulator_enabled', ?)
          ON CONFLICT(key) DO UPDATE SET value = excluded.value`
@@ -118,22 +148,43 @@ export function createSimulator(db, broadcast) {
     }
   }
 
+  function status() {
+    return {
+      mode,
+      running,
+      serverless,
+      intervalMs,
+      activeOverrides: Array.from(anomalyOverrides.entries()).map(([id, val]) => ({
+        device_id: id,
+        type: val.type
+      }))
+    };
+  }
+
   function start(customIntervalMs) {
     if (customIntervalMs && customIntervalMs >= 2000) {
       intervalMs = customIntervalMs;
     }
+    mode = 'demo';
     running = true;
-    persistSetting(true);
-    if (timer) clearInterval(timer);
-    timer = setInterval(tick, intervalMs);
+    persistSetting('demo', true);
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (!serverless) {
+      timer = setInterval(tick, intervalMs);
+    }
     const st = status();
     if (broadcast) broadcast({ type: 'simulator:status', data: st });
     return st;
   }
 
   function stop() {
+    mode = 'normal';
     running = false;
-    persistSetting(false);
+    anomalyOverrides.clear();
+    persistSetting('normal', false);
     if (timer) {
       clearInterval(timer);
       timer = null;
@@ -143,11 +194,23 @@ export function createSimulator(db, broadcast) {
     return st;
   }
 
+  function setMode(nextMode) {
+    if (nextMode === 'normal') return stop();
+    if (nextMode === 'demo') return start(intervalMs);
+    return status();
+  }
+
   function toggle() {
     return running ? stop() : start();
   }
 
   function triggerAnomaly(deviceId, anomalyType) {
+    if (mode !== 'demo' || !running) {
+      return {
+        blocked: true,
+        error: 'Simulation is turned off in Normal Mode. Switch to Demo Mode to simulate anomalies.'
+      };
+    }
     const device = db
       .prepare('SELECT * FROM iot_devices WHERE device_id = ?')
       .get(deviceId);
@@ -158,24 +221,15 @@ export function createSimulator(db, broadcast) {
     return ingestTelemetry(db, device, payload, broadcast);
   }
 
-  function status() {
-    return {
-      running,
-      intervalMs,
-      activeOverrides: Array.from(anomalyOverrides.entries()).map(([id, val]) => ({
-        device_id: id,
-        type: val.type
-      }))
-    };
+  // Respect saved mode / simulation preference across restarts
+  if (mode === 'demo' && running && !serverless) {
+    timer = setInterval(tick, intervalMs);
   }
-
-  // Respect saved simulation preference across server restarts
-  // Always start the simulator on server startup (ignore saved preference)
-  start(intervalMs);
 
   return {
     start,
     stop,
+    setMode,
     toggle,
     tick,
     triggerAnomaly,

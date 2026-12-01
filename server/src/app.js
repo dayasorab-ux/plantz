@@ -118,13 +118,28 @@ export function createApp({ db, simulator, broadcast }) {
         )
         : 100;
 
+    const simStatus = simulator
+      ? simulator.status()
+      : (() => {
+          const modeRow = db
+            .prepare("SELECT value FROM app_settings WHERE key = 'app_mode'")
+            .get();
+          const simRow = db
+            .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
+            .get();
+          const mode =
+            modeRow?.value === 'normal' || simRow?.value === '0' ? 'normal' : 'demo';
+          return { mode, running: mode === 'demo' };
+        })();
+
     res.json({
       trees: { ...totals, survival_rate_pct: survivalRate },
       devices: deviceStats,
       alerts: alertStats,
       environment: latestEnv,
       sites: siteStats,
-      simulator: simulator ? simulator.status() : { running: false }
+      mode: simStatus.mode,
+      simulator: simStatus
     });
   });
 
@@ -382,7 +397,7 @@ export function createApp({ db, simulator, broadcast }) {
     for (const f of fields) {
       if (req.body[f] !== undefined) {
         updates.push(`${f} = ?`);
-        params.push(req.body[f]);
+        params.push(f === 'iot_device_id' && !req.body[f] ? null : req.body[f]);
       }
     }
     if (updates.length === 0) return res.json(existing);
@@ -579,7 +594,8 @@ export function createApp({ db, simulator, broadcast }) {
     if (!dev) return res.status(404).json({ error: 'Device not found' });
 
     const host = req.headers.host || 'localhost:4000';
-    const proto = req.protocol || 'http';
+    const fwdProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = fwdProto || req.protocol || 'http';
     const endpoint = `${proto}://${host}/api/iot/ingest`;
 
     const curl = `curl -X POST "${endpoint}" \\
@@ -726,31 +742,73 @@ void sendTelemetry(float soilMoisture, float airTemp, float humidity, float soil
     res.json(rows.reverse());
   });
 
-  // Simulator controls
-  app.get('/api/iot/simulator', (_req, res) => {
-    if (simulator) return res.json(simulator.status());
-    const row = db
+  // System Mode (demo vs normal) & Simulator controls
+  function readFallbackModeStatus() {
+    const modeRow = db
+      .prepare("SELECT value FROM app_settings WHERE key = 'app_mode'")
+      .get();
+    const simRow = db
       .prepare("SELECT value FROM app_settings WHERE key = 'simulator_enabled'")
       .get();
-    res.json({ running: row ? row.value === '1' : false });
+    const mode =
+      modeRow?.value === 'normal' || simRow?.value === '0' ? 'normal' : 'demo';
+    return { mode, running: mode === 'demo' };
+  }
+
+  function writeFallbackModeStatus(nextMode) {
+    const enabled = nextMode === 'demo';
+    db.prepare(
+      `INSERT INTO app_settings (key, value) VALUES ('app_mode', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(nextMode);
+    db.prepare(
+      `INSERT INTO app_settings (key, value) VALUES ('simulator_enabled', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`
+    ).run(enabled ? '1' : '0');
+    return { mode: nextMode, running: enabled, persisted: true };
+  }
+
+  app.get('/api/system/mode', (_req, res) => {
+    if (simulator) return res.json(simulator.status());
+    res.json(readFallbackModeStatus());
+  });
+
+  app.post('/api/system/mode', (req, res) => {
+    const { mode } = req.body || {};
+    if (mode !== 'demo' && mode !== 'normal') {
+      return res.status(400).json({ error: "mode must be 'demo' or 'normal'." });
+    }
+    if (simulator) {
+      return res.json(simulator.setMode(mode));
+    }
+    return res.json(writeFallbackModeStatus(mode));
+  });
+
+  app.get('/api/iot/simulator', (_req, res) => {
+    if (simulator) return res.json(simulator.status());
+    res.json(readFallbackModeStatus());
   });
 
   app.post('/api/iot/simulator', (req, res) => {
-    const { action, enabled, intervalMs } = req.body || {};
+    const { action, enabled, mode, intervalMs } = req.body || {};
     if (!simulator) {
-      const next =
-        typeof enabled === 'boolean'
-          ? enabled
-          : action === 'start'
-          ? true
-          : action === 'stop'
-          ? false
-          : false;
-      db.prepare(
-        `INSERT INTO app_settings (key, value) VALUES ('simulator_enabled', ?)
-         ON CONFLICT(key) DO UPDATE SET value = excluded.value`
-      ).run(next ? '1' : '0');
-      return res.json({ running: next, persisted: true });
+      const current = readFallbackModeStatus();
+      let nextMode = current.mode;
+      if (mode === 'demo' || mode === 'normal') {
+        nextMode = mode;
+      } else if (typeof enabled === 'boolean') {
+        nextMode = enabled ? 'demo' : 'normal';
+      } else if (action === 'toggle') {
+        nextMode = current.running ? 'normal' : 'demo';
+      } else if (action === 'start') {
+        nextMode = 'demo';
+      } else if (action === 'stop') {
+        nextMode = 'normal';
+      }
+      return res.json(writeFallbackModeStatus(nextMode));
+    }
+    if (mode === 'demo' || mode === 'normal') {
+      return res.json(simulator.setMode(mode));
     }
     if (typeof enabled === 'boolean') {
       return res.json(enabled ? simulator.start(intervalMs) : simulator.stop());
@@ -765,7 +823,10 @@ void sendTelemetry(float soilMoisture, float airTemp, float humidity, float soil
       return res.json(simulator.stop());
     }
     if (action === 'tick') {
-      simulator.tick();
+      const tickRes = simulator.tick();
+      if (tickRes?.skipped) {
+        return res.status(409).json({ error: tickRes.reason, ...simulator.status() });
+      }
       return res.json(simulator.status());
     }
     res.json(simulator.status());
@@ -780,6 +841,9 @@ void sendTelemetry(float soilMoisture, float airTemp, float humidity, float soil
         .json({ error: 'device_id and anomaly_type are required.' });
     }
     const result = simulator.triggerAnomaly(device_id, anomaly_type);
+    if (result?.blocked) {
+      return res.status(409).json({ error: result.error });
+    }
     if (!result) return res.status(404).json({ error: 'Device not found' });
     res.json(result);
   });
@@ -1595,7 +1659,9 @@ public class IoTController {
   app.post('/api/ide/run', async (req, res) => {
     const { language, code } = req.body || {};
     const host = req.headers.host || '127.0.0.1:4000';
-    const apiBaseUrl = `http://${host.replace('localhost', '127.0.0.1')}`;
+    const fwdProto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+    const proto = fwdProto || req.protocol || 'http';
+    const apiBaseUrl = `${proto}://${host.replace('localhost', '127.0.0.1')}`;
     const result = await executeIdeScript({
       language,
       code,
@@ -1774,7 +1840,9 @@ public class IoTController {
     for (const f of fields) {
       if (req.body[f] !== undefined) {
         updates.push(`${f} = ?`);
-        params.push(req.body[f]);
+        params.push(
+          f === 'preferred_site_id' ? (req.body[f] ? Number(req.body[f]) : null) : req.body[f]
+        );
       }
     }
     if (req.body.is_active !== undefined) {

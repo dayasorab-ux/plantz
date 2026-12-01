@@ -36,6 +36,7 @@ import type {
   AlertItem,
   AlertRule,
   AnalyticsData,
+  AppMode,
   CropProfile,
   DashboardSummary,
   FarmPlant,
@@ -95,9 +96,15 @@ export default function App() {
   const [selectedSiteId, setSelectedSiteId] = useState<number | 'all'>(1);
   const [selectedTreeId, setSelectedTreeId] = useState<number | null>(null);
   const [wsConnected, setWsConnected] = useState(false);
+  const [appMode, setAppMode] = useState<AppMode>('demo');
   const [simulatorRunning, setSimulatorRunning] = useState(true);
   const [toastAlert, setToastAlert] = useState<AlertItem | null>(null);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+
+  const isVercelDeployment =
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    window.location.hostname.endsWith('.vercel.app');
 
   const wsRef = useRef<WebSocket | null>(null);
 
@@ -118,6 +125,9 @@ export default function App() {
       api.getFarmPlants()
     ]);
     setSummary(sum);
+    const resolvedMode: AppMode =
+      sum?.mode || (sum?.simulator?.running ? 'demo' : 'normal');
+    setAppMode(resolvedMode);
     setSimulatorRunning(Boolean(sum?.simulator?.running));
     setSites(st);
     setTrees(tr);
@@ -188,6 +198,9 @@ export default function App() {
             api.getTasks().then(setTasks);
           } else if (msg.type === 'simulator:status' && msg.data) {
             setSimulatorRunning(Boolean(msg.data.running));
+            if (msg.data.mode === 'demo' || msg.data.mode === 'normal') {
+              setAppMode(msg.data.mode);
+            }
           }
         } catch {
           // ignore malformed frames
@@ -206,8 +219,10 @@ export default function App() {
   const activeProfile =
     userProfiles.find((p) => p.is_active) || userProfiles[0] || null;
 
-  const handleToggleSimulator = async () => {
-    const next = await api.controlSimulator('toggle');
+  const handleSetAppMode = async (nextMode: AppMode) => {
+    const next = await api.setSystemMode(nextMode);
+    const resolved: AppMode = next.mode || (next.running ? 'demo' : 'normal');
+    setAppMode(resolved);
     setSimulatorRunning(Boolean(next.running));
     api.getSummary().then(setSummary).catch(() => {});
   };
@@ -349,7 +364,7 @@ export default function App() {
             className="h-8 w-8 rounded-lg flex items-center justify-center text-xs font-bold text-white shrink-0"
             style={{ backgroundColor: activeProfile?.avatar_color || '#10b981' }}
           >
-            {activeProfile ? activeProfile.name.slice(0, 2).toUpperCase() : 'SG'}
+            {activeProfile ? activeProfile.name.slice(0, 2).toUpperCase() : 'PZ'}
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold text-white truncate">
@@ -402,48 +417,71 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Live Simulation Toggle + Stream Footer */}
+      {/* Demo / Normal Mode Switcher + Stream Footer */}
       <div className="p-3 border-t border-slate-800/80 space-y-2">
-        <div className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-2">
-          <div>
-            <div className="text-[11px] font-semibold text-white">IoT Simulation</div>
-            <div className="text-[10px] text-slate-400">
-              {simulatorRunning ? 'Auto-streaming ON' : 'Paused (OFF)'}
-            </div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={simulatorRunning}
-            onClick={handleToggleSimulator}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition ${
-              simulatorRunning
-                ? 'bg-emerald-600 border-emerald-400/50'
-                : 'bg-slate-800 border-slate-700'
-            }`}
-            title={simulatorRunning ? 'Turn simulation OFF' : 'Turn simulation ON'}
-          >
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-2.5 space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-semibold text-white">Operating Mode</span>
             <span
-              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
-                simulatorRunning ? 'translate-x-6' : 'translate-x-1'
+              className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                appMode === 'demo'
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-sky-500/20 text-sky-300'
               }`}
-            />
-          </button>
+            >
+              {appMode === 'demo' ? 'Demo' : 'Normal'}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-950 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => handleSetAppMode('normal')}
+              className={`rounded-md py-1 text-[11px] font-semibold transition ${
+                appMode === 'normal'
+                  ? 'bg-sky-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Real hardware & manual inputs only — all simulation turned off"
+            >
+              Normal
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSetAppMode('demo')}
+              className={`rounded-md py-1 text-[11px] font-semibold transition ${
+                appMode === 'demo'
+                  ? 'bg-emerald-600 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Live IoT telemetry simulation & sample anomalies enabled"
+            >
+              Demo
+            </button>
+          </div>
+          <div className="text-[10px] text-slate-400">
+            {appMode === 'demo'
+              ? 'Simulation ON (auto-streaming)'
+              : 'Simulation OFF (real hardware & manual)'}
+          </div>
         </div>
 
         <div
           className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-medium ${
-            wsConnected
+            wsConnected || isVercelDeployment
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
               : 'border-slate-700 bg-slate-900 text-slate-400'
           }`}
         >
           <span
             className={`h-2 w-2 rounded-full ${
-              wsConnected ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
+              wsConnected || isVercelDeployment ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'
             }`}
           />
-          {wsConnected ? 'IoT WebSocket Live' : 'Reconnecting...'}
+          {wsConnected
+            ? 'IoT WebSocket Live'
+            : isVercelDeployment
+            ? 'Vercel HTTP Live Sync'
+            : 'Reconnecting...'}
         </div>
       </div>
     </div>
@@ -489,34 +527,36 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={simulatorRunning}
-              onClick={handleToggleSimulator}
-              className={`inline-flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-medium transition ${
-                simulatorRunning
-                  ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-                  : 'border-slate-700 bg-slate-900 text-slate-400'
-              }`}
-              title="Toggle IoT Simulation ON/OFF"
+            <div
+              className="inline-flex items-center rounded-xl border border-slate-800 bg-slate-900 p-0.5 text-[11px]"
+              role="group"
+              aria-label="Operating Mode"
             >
-              <span className="hidden xs:inline">Sim</span>
-              <span
-                className={`relative inline-flex h-4 w-7 items-center rounded-full transition ${
-                  simulatorRunning ? 'bg-emerald-500' : 'bg-slate-700'
+              <button
+                type="button"
+                onClick={() => handleSetAppMode('normal')}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  appMode === 'normal'
+                    ? 'bg-sky-600 text-white'
+                    : 'text-slate-400 hover:text-white'
                 }`}
+                title="Normal Mode — simulation removed, real hardware & manual only"
               >
-                <span
-                  className={`inline-block h-3 w-3 transform rounded-full bg-white transition ${
-                    simulatorRunning ? 'translate-x-3.5' : 'translate-x-0.5'
-                  }`}
-                />
-              </span>
-              <span className="text-[10px] font-bold uppercase">
-                {simulatorRunning ? 'ON' : 'OFF'}
-              </span>
-            </button>
+                Normal
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetAppMode('demo')}
+                className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                  appMode === 'demo'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Demo Mode — IoT telemetry simulation enabled"
+              >
+                Demo
+              </button>
+            </div>
 
             <button
               onClick={() => setActiveTab('profiles')}
@@ -853,6 +893,8 @@ export default function App() {
               sites={sites}
               liveReadings={liveReadings}
               simulatorRunning={simulatorRunning}
+              appMode={appMode}
+              onSwitchMode={handleSetAppMode}
               onRefresh={loadAll}
             />
           )}
@@ -864,6 +906,7 @@ export default function App() {
               profiles={cropProfiles}
               trees={trees}
               farmPlants={farmPlants}
+              appMode={appMode}
             />
           )}
 
